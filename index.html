@@ -57,9 +57,18 @@
         <ol id="ticks"></ol>
         <span id="tick-bar"></span>
       </div>
+      <button id="save-video">영상 저장</button>
       <button id="notes-toggle" aria-pressed="true">글 끄기</button>
       <button id="toggle">일시정지</button>
     </nav>
+
+    <div id="rec" hidden>
+      <canvas id="rec-canvas"></canvas>
+      <p class="rec-title">영상을 만드는 중이에요 <b id="rec-pct">0%</b></p>
+      <div class="rec-track"><i id="rec-bar"></i></div>
+      <p class="rec-hint">실제 재생 시간만큼 걸려요. 끝날 때까지 이 화면을 열어 두세요.</p>
+      <button id="rec-cancel">취소</button>
+    </div>
 
     <div id="end" hidden>
       <p class="end-year"></p>

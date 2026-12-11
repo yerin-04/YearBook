@@ -130,8 +130,8 @@
   let pendingMonth = 0;
   const esc = s => s.replace(/&/g, '&amp;').replace(/</g, '&lt;');
 
-  // 달마다 쓰는 폴더 색 번호 (0 라일락, 1 핑크, 2 하늘, 3 연보라 회색). 봄은 핑크, 여름은 하늘색으로 시작한다.
-  const THEME = [0, 1, 1, 2, 3, 2, 3, 0, 0, 1, 2, 3];
+  // 카드 색은 계절 색(겨울 하늘 · 봄 핑크 · 여름 연두 · 가을 주황)의 톤온톤. 같은 계절 안에서 달마다 농도만 달라진다.
+  const TONE = [0, 1, 0, 1, 2, 0, 1, 2, 0, 1, 2, 2];
   const MONTH_EN = ['JANUARY', 'FEBRUARY', 'MARCH', 'APRIL', 'MAY', 'JUNE', 'JULY', 'AUGUST', 'SEPTEMBER', 'OCTOBER', 'NOVEMBER', 'DECEMBER'];
 
   // 달 카드: 탭 달린 폴더 안에 종이 한 장이 들어 있고, 클립으로 메모가 꽂혀 있는 모양
@@ -144,7 +144,7 @@
         ? `<div class="slot"><img src="${p.url}" alt="${m + 1}월 사진 ${i + 1}"><button class="remove" data-id="${p.id}" aria-label="사진 삭제">×</button></div>`
         : `<button class="slot empty" aria-label="${m + 1}월 사진 추가">+</button>`);
     }
-    return `<section class="card p${THEME[m]}" data-m="${m}">
+    return `<section class="card s${SEASON_OF[m]} v${TONE[m]}" data-m="${m}">
       <div class="tab">YearBook</div>
       <div class="folder">
         <div class="sheet">
@@ -167,7 +167,7 @@
   const trackOf = gi => $(`.cards[data-g="${gi}"]`, grid);
 
   function renderGrid() {
-    grid.innerHTML = GROUPS.map((g, gi) => `<section class="group g${g.s} t${THEME[g.months[0]]}">
+    grid.innerHTML = GROUPS.map((g, gi) => `<section class="group g${g.s} t${g.s}">
       <header class="group-head">${ICONS[g.s]}<h2>${g.title}</h2><span class="range">${g.range}</span></header>
       <div class="carousel${g.months.length === 1 ? ' single' : ''}">
         <div class="cards" data-g="${gi}">${g.months.map(cardHTML).join('')}</div>
@@ -415,7 +415,7 @@
   /* ───────── 재생 화면 ───────── */
   const player = $('#player');
   const canvas = $('#scene');
-  const ctx = canvas.getContext('2d');
+  let ctx = canvas.getContext('2d'); // 영상 저장 중에는 녹화용 캔버스로 잠시 바뀐다
   const bubble = $('#bubble');
   const ghost = $('#ghost');
   const capBox = $('#captions');
@@ -632,8 +632,8 @@
   const line = (x1, y1, x2, y2) => { ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(x2, y2); ctx.stroke(); };
   const dot = (x, y, r) => { ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.fill(); };
 
-  function draw(w, season, pdt) {
-    ctx.clearRect(0, 0, W, H);
+  function draw(w, season, pdt, clear = true) {
+    if (clear) ctx.clearRect(0, 0, W, H);
     clock += pdt;
     const bandTop = H - 54;
     const feetY = H - 32;
@@ -941,6 +941,273 @@
     ctx.restore();
   }
 
+  /* ───────── 영상으로 저장 ───────── */
+  // 재생 화면을 캔버스 한 장에 직접 그려서(배경·사진·기린·글·말풍선) 그대로 녹화한다.
+  // 상단바 같은 조작 버튼은 영상에 들어가지 않는다.
+  const recEl = $('#rec');
+  const recCv = $('#rec-canvas');
+  let recState = null;
+  const clamp01 = v => Math.max(0, Math.min(1, v));
+  const easeIO = t => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2);
+  const loadImg = url => new Promise((res, rej) => { const im = new Image(); im.onload = () => res(im); im.onerror = rej; im.src = url; });
+  const TEXT_FONT = '"Pretendard Variable", "Malgun Gothic", sans-serif';
+
+  async function startRecording() {
+    if (recState) return;
+    const mime = ['video/mp4;codecs=avc1.42E01E', 'video/mp4', 'video/webm;codecs=vp9', 'video/webm;codecs=vp8', 'video/webm']
+      .find(t => window.MediaRecorder && MediaRecorder.isTypeSupported(t));
+    if (!mime || !recCv.captureStream) return toast('이 브라우저에서는 영상 저장을 지원하지 않아요');
+
+    cancelAnimationFrame(raf);
+    setPlaying(false);
+    $('#rec-pct').textContent = '준비 중';
+    $('#rec-bar').style.width = '0%';
+    recEl.hidden = false;
+
+    const RW = innerWidth >= innerHeight ? 1280 : 720, RH = RW === 1280 ? 720 : 1280;
+    const saved = { ctx, W, H, charX };
+    try {
+      // 사진과 흐린 배경용 축소본, 글씨체를 미리 준비
+      const media = new Map();
+      for (const list of photos) for (const p of list) {
+        const img = await loadImg(p.url);
+        const tiny = document.createElement('canvas');
+        tiny.width = RW >= RH ? 48 : 27; tiny.height = RW >= RH ? 27 : 48;
+        const k = Math.max(tiny.width / img.width, tiny.height / img.height);
+        tiny.getContext('2d').drawImage(img, (tiny.width - img.width * k) / 2, (tiny.height - img.height * k) / 2, img.width * k, img.height * k);
+        media.set(p.id, { img, tiny });
+      }
+      if (document.fonts) {
+        const sample = notes.join('') + '월한해동안수고했어요0123456789';
+        await Promise.all([document.fonts.load(`700 28px ${TEXT_FONT}`, sample), document.fonts.load('28px "Bagel Fat One"', sample)]).catch(() => {});
+      }
+
+      recCv.width = RW; recCv.height = RH;
+      ctx = recCv.getContext('2d');
+      W = RW; H = RH; charX = Math.max(84, W * 0.28);
+      buildTimeline();
+      elapsed = 0; clock = 0; spawnAcc = 0; particles = [];
+      playing = true; // 기린이 걷도록 (버튼 표시는 건드리지 않는다)
+
+      const recorder = new MediaRecorder(recCv.captureStream(30), { mimeType: mime, videoBitsPerSecond: 8000000 });
+      const chunks = [];
+      recorder.ondataavailable = e => { if (e.data.size) chunks.push(e.data); };
+      recorder.onstop = () => finishRecording(chunks, mime);
+      recState = { media, recorder, saved, t: 0, cancelled: false, capM: -1, caps: [], slide: { cur: null, prev: null, key: null, order: -1, fwd: true, t0: -9 } };
+      recorder.start();
+      last = performance.now();
+      raf = requestAnimationFrame(recFrame);
+    } catch (e) {
+      console.warn(e);
+      ({ ctx, W, H, charX } = saved);
+      recState = null;
+      recEl.hidden = true;
+      toast('영상을 만들지 못했어요');
+      restartPlayer();
+    }
+  }
+
+  const END_HOLD = 3; // 마지막 인사 화면이 떠 있는 시간(초)
+
+  function recFrame(now) {
+    const st = recState;
+    if (!st) return;
+    const dt = Math.max(0, Math.min(0.1, (now - last) / 1000));
+    last = now;
+    st.t += dt;
+    elapsed = Math.min(total, st.t);
+    const over = st.t - total;
+
+    let m = 11;
+    while (m > 0 && elapsed < starts[m]) m--;
+    const local = elapsed - starts[m];
+    const f = Math.max(0, Math.min(0.9999, local / durs[m]));
+    const w = seasonWeights(m + f);
+
+    // 배경
+    const bg = ctx.createLinearGradient(0, 0, 0, H);
+    bg.addColorStop(0, rgb(mix('skyA', w)));
+    bg.addColorStop(1, rgb(mix('skyB', w)));
+    ctx.fillStyle = bg;
+    ctx.fillRect(0, 0, W, H);
+    ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.font = `${Math.min(W * 0.34, H * 0.52)}px "Bagel Fat One", ${TEXT_FONT}`;
+    ctx.fillStyle = rgb(mix('accent', w), 0.2);
+    ctx.fillText(m + 1, W / 2, H * 0.47);
+
+    // 사진: 옆으로 밀려 들어오고 나간다
+    const sl = st.slide, list = photos[m];
+    const idx = list.length ? Math.min(list.length - 1, Math.floor(f * list.length)) : 0;
+    const key = list.length ? list[idx].id : `empty-${m}`, order = m * 10 + idx;
+    if (key !== sl.key) {
+      sl.prev = sl.cur;
+      sl.cur = list.length ? st.media.get(key) : null;
+      sl.fwd = order >= sl.order; sl.order = order; sl.key = key; sl.t0 = st.t;
+    }
+    const age = st.t - sl.t0, p = easeIO(clamp01(age));
+    const dir = sl.fwd ? 1 : -1;
+    recBlur(sl.prev, 1 - p);
+    recBlur(sl.cur, p);
+    recPhoto(sl.prev, -dir * p * W * 1.1, 1.045);
+    recPhoto(sl.cur, dir * (1 - p) * W * 1.1, 1 + 0.045 * (1 - Math.pow(1 - clamp01(age / 9), 2)));
+
+    // 해 · 계절 입자 · 나무 · 땅 · 기린
+    draw(w, SEASON_OF[m], dt, false);
+
+    // 그 달의 글
+    const note = notes[m].trim();
+    if (notesOn && note && over < 0) {
+      if (st.capM !== m) { st.capM = m; st.caps = layoutRecCaps(note); }
+      const start = 0.4, end = Math.min(durs[m] - 0.8, 0.4 + NOTE_SHOW);
+      for (const c of st.caps) {
+        const aIn = clamp01((local - start - c.delay) / 0.9);
+        const a = aIn * clamp01((end + 0.9 - local) / 0.9);
+        if (a <= 0) continue;
+        ctx.save();
+        ctx.translate(c.x, c.y + (1 - aIn) * 14);
+        ctx.rotate(c.rot);
+        ctx.globalAlpha = a;
+        ctx.font = `700 ${c.size}px ${TEXT_FONT}`;
+        ctx.textAlign = 'left'; ctx.textBaseline = 'top';
+        ctx.shadowColor = 'rgba(0,0,0,.6)'; ctx.shadowBlur = 14; ctx.shadowOffsetY = 2;
+        ctx.fillStyle = '#fff';
+        c.lines.forEach((t, i) => ctx.fillText(t, 0, i * c.size * 1.4));
+        ctx.restore();
+      }
+    }
+
+    // 말풍선
+    const label = `${m + 1}월`;
+    ctx.font = `18px "Bagel Fat One", ${TEXT_FONT}`;
+    const bw = ctx.measureText(label).width + 30, bx = charX + 14, by = H - 132 - 34;
+    ctx.save();
+    ctx.shadowColor = 'rgba(0,0,0,.18)'; ctx.shadowBlur = 20; ctx.shadowOffsetY = 6;
+    ctx.fillStyle = '#fff';
+    ctx.beginPath(); ctx.roundRect(bx - bw / 2, by, bw, 34, 17); ctx.fill();
+    ctx.restore();
+    ctx.fillStyle = '#fff';
+    ctx.beginPath(); ctx.moveTo(bx - 7, by + 32); ctx.lineTo(bx + 7, by + 32); ctx.lineTo(bx, by + 40); ctx.fill();
+    ctx.fillStyle = '#f2668b'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.fillText(label, bx, by + 18);
+
+    // 마지막 인사
+    if (over >= 0) {
+      const a = clamp01(over / 0.9);
+      ctx.fillStyle = `rgba(242,102,139,${0.94 * a})`;
+      ctx.fillRect(0, 0, W, H);
+      ctx.globalAlpha = a * 0.16;
+      ctx.fillStyle = '#fff';
+      ctx.font = `${W * 0.21}px "Bagel Fat One", ${TEXT_FONT}`;
+      ctx.textBaseline = 'alphabetic';
+      ctx.fillText('YEARBOOK', W / 2, H + W * 0.02);
+      ctx.globalAlpha = a;
+      ctx.textBaseline = 'middle';
+      ctx.font = `28px "Bagel Fat One", ${TEXT_FONT}`;
+      ctx.fillText(year, W / 2, H / 2 - 44);
+      ctx.font = `700 ${Math.min(44, W * 0.07)}px ${TEXT_FONT}`;
+      ctx.fillText('한 해 동안 수고했어요', W / 2, H / 2 + 8);
+      ctx.globalAlpha = 1;
+    }
+
+    const pct = Math.min(100, Math.round(st.t / (total + END_HOLD) * 100));
+    $('#rec-pct').textContent = pct + '%';
+    $('#rec-bar').style.width = pct + '%';
+
+    if (st.t >= total + END_HOLD) { st.recorder.stop(); return; }
+    raf = requestAnimationFrame(recFrame);
+  }
+
+  function recBlur(md, alpha) {
+    if (!md || alpha <= 0) return;
+    ctx.save();
+    ctx.globalAlpha = alpha;
+    ctx.imageSmoothingQuality = 'high';
+    ctx.drawImage(md.tiny, -W * 0.05, -H * 0.05, W * 1.1, H * 1.1);
+    ctx.fillStyle = 'rgba(0,0,0,.36)';
+    ctx.fillRect(0, 0, W, H);
+    ctx.restore();
+  }
+
+  function recPhoto(md, dx, scale) {
+    if (!md || Math.abs(dx) >= W * 1.09) return;
+    const pad = W < 640 ? 14 : 32, top = 36, bottom = 128;
+    const bw = W - pad * 2, bh = H - top - bottom;
+    const k = Math.min(bw / md.img.width, bh / md.img.height) * scale;
+    const dw = md.img.width * k, dh = md.img.height * k;
+    ctx.save();
+    ctx.shadowColor = 'rgba(0,0,0,.4)'; ctx.shadowBlur = 40; ctx.shadowOffsetY = 18;
+    ctx.imageSmoothingQuality = 'high';
+    ctx.drawImage(md.img, pad + (bw - dw) / 2 + dx, top + (bh - dh) / 2, dw, dh);
+    ctx.restore();
+  }
+
+  // 글을 줄 단위로 나눠 랜덤한 자리에 배치 (화면 재생과 같은 규칙)
+  function layoutRecCaps(note) {
+    const placed = [], top = 40, bottom = 200, maxW = Math.min(520, W - 40);
+    return note.split('\n').map(t => t.trim()).filter(Boolean).slice(0, 4).map((text, i) => {
+      const size = Math.round((W < 900 ? 24 : 29) * (0.9 + Math.random() * 0.4));
+      ctx.font = `700 ${size}px ${TEXT_FONT}`;
+      const lines = [];
+      let cur = '';
+      for (const ch of text) {
+        if (cur && ctx.measureText(cur + ch).width > maxW) { lines.push(cur); cur = ch.trim(); } else cur += ch;
+      }
+      if (cur) lines.push(cur);
+      const w = Math.max(...lines.map(l => ctx.measureText(l).width)), h = lines.length * size * 1.4;
+      let x, y, tries = 0;
+      do {
+        x = 20 + Math.random() * Math.max(0, W - w - 40);
+        y = top + Math.random() * Math.max(0, H - top - bottom - h);
+      } while (++tries < 14 && placed.some(r => x < r.x + r.w + 16 && x + w + 16 > r.x && y < r.y + r.h + 12 && y + h + 12 > r.y));
+      placed.push({ x, y, w, h });
+      return { lines, size, x, y, rot: (Math.random() * 6 - 3) * Math.PI / 180, delay: i * 0.45 };
+    });
+  }
+
+  function finishRecording(chunks, mime) {
+    const st = recState;
+    if (!st) return;
+    ({ ctx, W, H, charX } = st.saved);
+    recState = null;
+    recEl.hidden = true;
+    if (!st.cancelled && chunks.length) {
+      const ext = mime.includes('mp4') ? 'mp4' : 'webm';
+      const url = URL.createObjectURL(new Blob(chunks, { type: mime.split(';')[0] }));
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `YearBook-${year}.${ext}`;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 60000);
+      toast(`영상을 저장했어요 (${ext.toUpperCase()})`);
+    }
+    restartPlayer();
+  }
+
+  // 녹화가 끝나면 화면 재생을 처음부터 다시 시작한다
+  function restartPlayer() {
+    resize();
+    particles = []; curMonth = -1; slideKey = null; slideOrder = -1; capKey = null;
+    slides.forEach(s => { s.el.classList.add('jump'); s.el.dataset.pos = 'right'; void s.el.offsetWidth; s.el.classList.remove('jump'); });
+    seek(0);
+    last = performance.now();
+    cancelAnimationFrame(raf);
+    raf = requestAnimationFrame(frame);
+  }
+
+  $('#save-video').addEventListener('click', startRecording);
+  $('#rec-cancel').addEventListener('click', () => {
+    if (!recState) return;
+    recState.cancelled = true;
+    cancelAnimationFrame(raf);
+    recState.recorder.stop();
+  });
+  // 탭을 가리면 화면 그리기가 멈춰 영상이 끊기므로 알려 준다
+  document.addEventListener('visibilitychange', () => {
+    if (recState && document.hidden) toast('이 화면을 열어 두어야 영상이 끊기지 않아요');
+  });
+
   /* ───────── 첫 화면: 워드마크 맞춤 · 걷는 기린 ───────── */
   const wordmark = $('.wordmark');
   function fitWordmark() {
@@ -1007,9 +1274,9 @@
     const b = e.target.closest('button');
     if (b) seek(+b.dataset.m);
   });
-  addEventListener('resize', () => { if (!player.hidden) resize(); });
+  addEventListener('resize', () => { if (!player.hidden && !recState) resize(); });
   addEventListener('keydown', e => {
-    if (player.hidden) return;
+    if (player.hidden || recState) return;
     if (e.key === ' ') { e.preventDefault(); ended ? seek(0) : setPlaying(!playing); }
     else if (e.key === 'ArrowRight') seek(curMonth + 1);
     else if (e.key === 'ArrowLeft') seek(curMonth - 1);
