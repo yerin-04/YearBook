@@ -1239,7 +1239,7 @@
       hx.save();
       hx.translate(cw / 2, ch * 0.5);
       hx.rotate(calm ? 0 : t / 12000);
-      hx.scale(0.88, 0.88);
+      hx.scale(0.74, 0.74);
       hx.fillStyle = '#ffe4eb';
       for (let i = 0; i < 8; i++) {
         hx.rotate(Math.PI / 4);
