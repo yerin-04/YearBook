@@ -3,23 +3,38 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>연말정산</title>
+  <title>YearBook</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bagel+Fat+One&display=swap">
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
 
   <main id="editor">
-    <header class="top">
-      <div class="brand">
-        <input id="year" inputmode="numeric" maxlength="4" aria-label="연도">
-        <h1>연말정산</h1>
+    <nav class="nav">
+      <span class="logo">YEARBOOK</span>
+      <div class="tabs" role="tablist">
+        <button class="tab on" role="tab" aria-selected="true" data-tab="photos">사진 고르기</button>
+        <button class="tab" role="tab" aria-selected="false" data-tab="issues">올해의 이슈</button>
       </div>
-      <p class="lead">올 한 해는 어땠나요? 지난 일 년을 함께 돌아봐요.</p>
-      <p>월마다 기억나는 사진을 한두 장 고르고, 짧은 기록도 남겨 보세요.</p>
+      <label class="year-wrap"><input id="year" inputmode="numeric" maxlength="4" aria-label="연도">년</label>
+    </nav>
+
+    <header class="hero">
+      <h1 class="wordmark" aria-label="YearBook"><span>YEARBOOK</span></h1>
+      <canvas id="hero-giraffe" aria-hidden="true"></canvas>
+      <p class="hero-since">차곡차곡 모은<br><b id="hero-year">2026</b>년의 기록</p>
+      <p class="hero-side">월마다 기억나는 사진을 한두 장 고르고, 짧은 기록도 남겨 보세요. 작은 기린이 일 년을 함께 걸어 줄 거예요.</p>
+      <div class="hero-cta">
+        <p><mark>올 한 해는 어땠나요?</mark><br>지난 일 년을 함께 돌아봐요.</p>
+        <button id="play-hero" class="primary">✦ 재생하기</button>
+      </div>
     </header>
 
     <div id="grid"></div>
+    <div id="issues" hidden></div>
 
     <footer class="bar">
       <span id="count"></span>
@@ -32,7 +47,7 @@
     <div class="slide"><div class="blur"></div><img alt=""></div>
     <div class="slide"><div class="blur"></div><img alt=""></div>
     <canvas id="scene"></canvas>
-    <p id="caption"></p>
+    <div id="captions"></div>
     <div id="bubble">1월</div>
 
     <nav class="hud">
@@ -45,6 +60,7 @@
     <div id="end" hidden>
       <p class="end-year"></p>
       <h2>한 해 동안 수고했어요</h2>
+      <p class="end-mark">YEARBOOK</p>
       <div class="end-actions">
         <button id="replay" class="primary light">다시 보기</button>
         <button id="end-back" class="ghost">사진 편집</button>
@@ -55,6 +71,7 @@
   <div id="toast" role="status"></div>
   <input type="file" id="file" accept="image/*" multiple hidden>
 
+  <script src="news.js"></script>
   <script src="app.js"></script>
 </body>
 </html>

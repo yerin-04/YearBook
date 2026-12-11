@@ -22,15 +22,6 @@
     { skyA: [250, 214, 170], skyB: [252, 238, 214], ground: [212, 168, 102], crown: [226, 120, 60], accent: [200, 96, 40] },
   ];
 
-  const SKIN = [255, 224, 199];
-  // 계절별 의상
-  const OUTFITS = [
-    { top: [70, 96, 142], len: 31, sleeve: true, pants: [44, 48, 58], shoe: [90, 70, 54], hat: 'beanie', scarf: [226, 87, 76] },      // 패딩 + 목도리 + 비니
-    { top: [246, 169, 189], len: 25, sleeve: true, pants: [143, 179, 217], shoe: [255, 255, 255], hat: 'flower', inner: true },      // 가디건 + 청바지
-    { top: [255, 198, 78], len: 22, sleeve: false, pants: [74, 143, 208], shorts: true, shoe: [201, 141, 90], hat: 'straw' },        // 반팔 + 반바지 + 밀짚모자
-    { top: [201, 162, 107], len: 31, sleeve: true, pants: [91, 67, 52], shoe: [58, 42, 34], hat: 'beret', belt: [138, 106, 64] },    // 트렌치코트 + 베레모
-  ];
-
   const ICONS = [
     '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M12 3v18M4.2 7.5l15.6 9M19.8 7.5l-15.6 9M12 6.5l-2-2M12 6.5l2-2M12 17.5l-2 2M12 17.5l2 2"/></svg>',
     '<svg viewBox="0 0 24 24" fill="currentColor"><circle cx="12" cy="6.5" r="3.4"/><circle cx="17.2" cy="10.3" r="3.4"/><circle cx="15.2" cy="16.4" r="3.4"/><circle cx="8.8" cy="16.4" r="3.4"/><circle cx="6.8" cy="10.3" r="3.4"/><circle cx="12" cy="12" r="2" fill="#fff"/></svg>',
@@ -54,6 +45,11 @@
     if (Array.isArray(saved)) notes = notes.map((_, i) => String(saved[i] || ''));
   } catch { /* 저장된 글이 없으면 빈 상태로 시작 */ }
   let notesOn = localStorage.getItem('yearbook-notes-on') !== '0';
+  let issues = Array.from({ length: 12 }, () => []);
+  try {
+    const saved = JSON.parse(localStorage.getItem('yearbook-issues'));
+    if (Array.isArray(saved)) issues = issues.map((_, i) => (Array.isArray(saved[i]) ? saved[i].map(String) : []));
+  } catch { /* 저장된 이슈가 없으면 빈 상태로 시작 */ }
 
   /* ───────── 저장소 (IndexedDB) ───────── */
   let db = null;
@@ -143,20 +139,90 @@
         ? `<div class="slot"><img src="${p.url}" alt="${m + 1}월 사진 ${i + 1}"><button class="remove" data-id="${p.id}" aria-label="사진 삭제">×</button></div>`
         : `<button class="slot empty" aria-label="${m + 1}월 사진 추가">+</button>`);
     }
-    return `<section class="card" data-m="${m}">
+    return `<section class="card p${m % 4}" data-m="${m}">
       <header><h3>${m + 1}월</h3><span class="n">${list.length} / ${MAX_PER_MONTH}</span></header>
       <div class="slots">${slots.join('')}</div>
       <textarea class="note" rows="2" maxlength="80" placeholder="이 달의 기록이나 한마디" aria-label="${m + 1}월 기록">${esc(notes[m])}</textarea>
     </section>`;
   }
 
+  // 계절 묶음마다 좌우로 넘기는 캐러셀. 다시 그려도 보고 있던 달이 유지되도록 위치를 기억한다.
+  const carIndex = GROUPS.map(() => 0);
+  const trackOf = gi => $(`.cards[data-g="${gi}"]`, grid);
+
   function renderGrid() {
-    grid.innerHTML = GROUPS.map(g => `<section class="group g${g.s}">
-      <header class="group-head">${ICONS[g.s]}<h2>${g.title}</h2><span class="range">${g.range}</span><span class="tag">${g.tag}</span></header>
-      <div class="cards">${g.months.map(cardHTML).join('')}${g.aside ? `<p class="aside${g.months.length === 1 ? ' wide' : ''}">${g.aside}</p>` : ''}</div>
+    grid.innerHTML = GROUPS.map((g, gi) => `<section class="group g${g.s}">
+      <header class="group-head">${ICONS[g.s]}<h2>${g.title}</h2><span class="range">${g.range}</span><span class="tag">/ ${g.tag} /</span></header>
+      <div class="carousel${g.months.length === 1 ? ' single' : ''}">
+        <button class="car-btn prev" aria-label="이전 달">←</button>
+        <div class="cards" data-g="${gi}">${g.months.map(cardHTML).join('')}</div>
+        <button class="car-btn next" aria-label="다음 달">→</button>
+      </div>
+      <div class="dots" data-g="${gi}">${g.months.map((m, i) => `<button class="dot-btn" data-i="${i}" aria-label="${m + 1}월 보기"><span>${m + 1}월</span></button>`).join('')}</div>
+      ${g.aside && g.months.length === 1 ? `<p class="aside wide">${g.aside}</p>` : ''}
     </section>`).join('');
+    layoutCarousels();
     updateCount();
   }
+
+  function markActive(gi) {
+    const t = trackOf(gi), i = carIndex[gi];
+    [...t.children].forEach((c, k) => c.classList.toggle('active', k === i));
+    $$(`.dots[data-g="${gi}"] .dot-btn`, grid).forEach((d, k) => d.classList.toggle('on', k === i));
+    $('.prev', t.parentElement).disabled = i === 0;
+    $('.next', t.parentElement).disabled = i === t.children.length - 1;
+  }
+  function goCard(gi, i, smooth = true) {
+    const t = trackOf(gi);
+    i = Math.max(0, Math.min(t.children.length - 1, i));
+    carIndex[gi] = i;
+    const c = t.children[i];
+    t.scrollTo({ left: c.offsetLeft - (t.clientWidth - c.offsetWidth) / 2, behavior: smooth ? 'smooth' : 'instant' });
+    markActive(gi);
+  }
+  function layoutCarousels() {
+    if (!grid.hidden) GROUPS.forEach((_, gi) => goCard(gi, carIndex[gi], false));
+  }
+
+  // 밀어서 넘기면 가운데에 온 카드가 선택된다
+  grid.addEventListener('scroll', e => {
+    const t = e.target;
+    if (!t.classList || !t.classList.contains('cards')) return;
+    const mid = t.scrollLeft + t.clientWidth / 2;
+    let best = 0, dist = Infinity;
+    [...t.children].forEach((c, i) => {
+      const d = Math.abs(c.offsetLeft + c.offsetWidth / 2 - mid);
+      if (d < dist) { dist = d; best = i; }
+    });
+    const gi = +t.dataset.g;
+    if (best !== carIndex[gi]) { carIndex[gi] = best; markActive(gi); }
+  }, true);
+
+  // 마우스로 잡아 끌기
+  let drag = null, dragged = false;
+  grid.addEventListener('pointerdown', e => {
+    if (e.pointerType !== 'mouse' || e.button !== 0 || e.target.closest('textarea')) return;
+    const t = e.target.closest('.cards');
+    if (t) drag = { t, x: e.clientX, left: t.scrollLeft, moved: false };
+  });
+  addEventListener('pointermove', e => {
+    if (!drag) return;
+    const dx = e.clientX - drag.x;
+    if (!drag.moved && Math.abs(dx) < 6) return;
+    drag.moved = true;
+    drag.t.classList.add('dragging');
+    drag.t.scrollLeft = drag.left - dx;
+  });
+  addEventListener('pointerup', () => {
+    if (!drag) return;
+    const { t, moved } = drag;
+    drag = null;
+    if (!moved) return;
+    dragged = true;
+    setTimeout(() => { dragged = false; }, 60);
+    t.classList.remove('dragging');
+    goCard(+t.dataset.g, carIndex[+t.dataset.g]);
+  });
 
   function updateCount() {
     const n = photos.reduce((a, l) => a + l.length, 0);
@@ -164,12 +230,26 @@
     const parts = [];
     if (n) parts.push(`사진 ${n}장`);
     if (k) parts.push(`기록 ${k}개`);
+    const q = issues.reduce((a, l, m) => a + l.length + visibleNews(m).length, 0);
+    if (q) parts.push(`이슈 ${q}개`);
     $('#count').textContent = parts.join(' · ') || '아직 비어 있어요';
   }
 
   grid.addEventListener('click', e => {
+    if (dragged) return; // 끌다가 놓은 건 클릭으로 치지 않는다
+    const dotBtn = e.target.closest('.dot-btn');
+    if (dotBtn) return goCard(+dotBtn.parentElement.dataset.g, +dotBtn.dataset.i);
+    const arrow = e.target.closest('.car-btn');
+    if (arrow) {
+      const gi = +$('.cards', arrow.parentElement).dataset.g;
+      return goCard(gi, carIndex[gi] + (arrow.classList.contains('next') ? 1 : -1));
+    }
     const card = e.target.closest('.card');
     if (!card) return;
+    if (!card.classList.contains('active')) {
+      const t = card.parentElement;
+      return goCard(+t.dataset.g, [...t.children].indexOf(card));
+    }
     const m = +card.dataset.m;
     const rm = e.target.closest('.remove');
     if (rm) return removePhoto(m, rm.dataset.id);
@@ -209,15 +289,86 @@
   addEventListener('dragover', e => e.preventDefault());
   addEventListener('drop', e => e.preventDefault());
 
+  /* ───────── 탭 · 올해의 이슈 ───────── */
+  const issuesEl = $('#issues');
+  const MAX_ISSUES = 6;
+
+  // 미리 채워진 뉴스: 그 해의 자료가 있을 때만 보이고, 필요 없는 건 숨길 수 있다
+  let hiddenNews = [];
+  try { hiddenNews = JSON.parse(localStorage.getItem('yearbook-news-hidden')) || []; } catch { /* 숨긴 뉴스 없음 */ }
+  const newsOf = m => ((window.YEARBOOK_NEWS || {})[year] || [])[m] || [];
+  const newsKey = (m, i) => `${year}-${m}-${i}`;
+  const visibleNews = m => newsOf(m).map((n, i) => ({ n, i })).filter(({ i }) => !hiddenNews.includes(newsKey(m, i)));
+
+  function renderIssues(focusMonth = -1) {
+    const hasNews = issues.some((_, m) => newsOf(m).length);
+    const hiddenCount = hiddenNews.filter(k => k.startsWith(year + '-')).length;
+    issuesEl.innerHTML = `<p class="issues-lead">${hasNews ? `${year}년 달마다 있었던 주요 뉴스를 미리 채워 두었어요. 필요 없는 건 지우고, 나만의 사건도 더해 보세요.` : '올해 달마다 있었던 큰 일들을 정리해 보세요. 세상의 뉴스도, 나만의 사건도 좋아요.'}${hiddenCount ? ` <button class="restore-news">숨긴 뉴스 ${hiddenCount}개 다시 보기</button>` : ''}</p>
+      <div class="issue-list">${issues.map((list, m) => `<section class="issue-row g${SEASON_OF[m]}" data-m="${m}">
+        <h3><span class="dot"></span>${m + 1}월</h3>
+        <div class="issue-body">
+          <ul>${visibleNews(m).map(({ n, i }) => `<li class="news"><time>${n[0]}</time><span>${esc(n[1])}</span><button class="hide-news" data-i="${i}" aria-label="뉴스 숨기기">×</button></li>`).join('')}${list.map((t, i) => `<li><span>${esc(t)}</span><button class="remove-issue" data-i="${i}" aria-label="이슈 삭제">×</button></li>`).join('')}</ul>
+          ${list.length < MAX_ISSUES ? `<input class="issue-input" maxlength="60" placeholder="${list.length || visibleNews(m).length ? '나만의 이슈 더하기 (Enter)' : '이 달의 큰 이슈를 적고 Enter'}" aria-label="${m + 1}월 이슈 추가">` : ''}
+        </div>
+      </section>`).join('')}</div>${hasNews ? '<p class="news-src">뉴스는 위키백과 <a href="https://en.wikipedia.org/wiki/2026" target="_blank" rel="noopener">2026</a> · <a href="https://en.wikipedia.org/wiki/2026_in_South_Korea" target="_blank" rel="noopener">2026 in South Korea</a> 문서를 바탕으로 정리했어요.</p>' : ''}`;
+    if (focusMonth >= 0) { const inp = $(`.issue-row[data-m="${focusMonth}"] .issue-input`, issuesEl); if (inp) inp.focus(); }
+  }
+  function saveIssues() {
+    localStorage.setItem('yearbook-issues', JSON.stringify(issues));
+    updateCount();
+  }
+  issuesEl.addEventListener('keydown', e => {
+    if (e.key !== 'Enter' || e.isComposing || !e.target.classList.contains('issue-input')) return;
+    const text = e.target.value.trim();
+    if (!text) return;
+    const m = +e.target.closest('.issue-row').dataset.m;
+    issues[m].push(text);
+    saveIssues();
+    renderIssues(m);
+  });
+  issuesEl.addEventListener('click', e => {
+    if (e.target.closest('.restore-news')) {
+      hiddenNews = hiddenNews.filter(k => !k.startsWith(year + '-'));
+      localStorage.setItem('yearbook-news-hidden', JSON.stringify(hiddenNews));
+      updateCount();
+      return renderIssues();
+    }
+    const hide = e.target.closest('.hide-news');
+    if (hide) {
+      hiddenNews.push(newsKey(+hide.closest('.issue-row').dataset.m, +hide.dataset.i));
+      localStorage.setItem('yearbook-news-hidden', JSON.stringify(hiddenNews));
+      updateCount();
+      return renderIssues();
+    }
+    const rm = e.target.closest('.remove-issue');
+    if (!rm) return;
+    issues[+rm.closest('.issue-row').dataset.m].splice(+rm.dataset.i, 1);
+    saveIssues();
+    renderIssues();
+  });
+
+  $('.tabs').addEventListener('click', e => {
+    const tab = e.target.closest('.tab');
+    if (!tab) return;
+    $$('.tab').forEach(t => { t.classList.toggle('on', t === tab); t.setAttribute('aria-selected', t === tab); });
+    grid.hidden = tab.dataset.tab !== 'photos';
+    issuesEl.hidden = tab.dataset.tab !== 'issues';
+    layoutCarousels();
+  });
+
   const yearInput = $('#year');
   yearInput.value = year;
+  $('#hero-year').textContent = year;
   yearInput.addEventListener('input', () => {
     yearInput.value = yearInput.value.replace(/\D/g, '').slice(0, 4);
     year = yearInput.value;
     localStorage.setItem('yearbook-year', year);
-    document.title = `${year} 연말정산`;
+    $('#hero-year').textContent = year;
+    renderIssues();
+    updateCount();
+    document.title = `${year} YearBook`;
   });
-  document.title = `${year} 연말정산`;
+  document.title = `${year} YearBook`;
 
   let toastTimer;
   function toast(msg) {
@@ -259,13 +410,13 @@
   const ctx = canvas.getContext('2d');
   const bubble = $('#bubble');
   const ghost = $('#ghost');
-  const caption = $('#caption');
+  const capBox = $('#captions');
   const notesBtn = $('#notes-toggle');
   const ticks = $('#ticks');
   const endEl = $('#end');
   const slides = $$('.slide', player).map(el => ({ el, img: $('img', el), blur: $('.blur', el) }));
 
-  let W = 0, H = 0, charX = 0;
+  let W = 0, H = 0, charX = 0, dpr = 1, capKey = null;
   let starts = [], durs = [], total = 0, trees = [];
   let elapsed = 0, playing = false, ended = false, raf = 0, last = 0, clock = 0;
   let curMonth = -1, slideKey = null, front = 0;
@@ -296,27 +447,61 @@
   }
 
   function resize() {
-    const dpr = Math.min(2, devicePixelRatio || 1);
+    dpr = Math.min(2, devicePixelRatio || 1);
     W = player.clientWidth; H = player.clientHeight;
     canvas.width = W * dpr; canvas.height = H * dpr;
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     charX = Math.max(84, W * 0.28);
-    bubble.style.left = charX + 'px';
+    bubble.style.left = charX + 14 + 'px';
   }
 
-  function setSlide(key, url) {
+  // 사진은 걷는 방향에 맞춰 오른쪽에서 밀려 들어오고 왼쪽으로 빠진다 (뒤로 이동하면 반대)
+  let slideOrder = -1;
+  function setSlide(key, url, order) {
     if (key === slideKey) return;
     slideKey = key;
+    const fwd = order >= slideOrder;
+    slideOrder = order;
     const cur = slides[front], nxt = slides[1 - front];
-    if (!url) { cur.el.classList.remove('on'); return; }
+    cur.el.dataset.pos = fwd ? 'left' : 'right';
+    if (!url) return;
+    nxt.el.classList.add('jump');
+    nxt.el.dataset.pos = fwd ? 'right' : 'left';
     nxt.img.src = url;
     nxt.blur.style.backgroundImage = `url("${url}")`;
     nxt.img.style.animation = 'none';
     void nxt.img.offsetWidth;
     nxt.img.style.animation = '';
-    nxt.el.classList.add('on');
-    cur.el.classList.remove('on');
+    nxt.el.classList.remove('jump');
+    nxt.el.dataset.pos = 'center';
     front = 1 - front;
+  }
+
+  // 그 달의 글을 줄 단위로 나눠 화면 여기저기 랜덤한 자리에 놓는다
+  function placeCaptions(note) {
+    capBox.classList.remove('show');
+    capBox.innerHTML = '';
+    const placed = [];
+    const top = W < 860 ? 120 : 92, bottom = 200;
+    note.split('\n').map(t => t.trim()).filter(Boolean).slice(0, 4).forEach((text, i) => {
+      const el = document.createElement('p');
+      el.className = 'cap';
+      el.textContent = text;
+      el.style.fontSize = `calc(var(--cap) * ${(0.9 + Math.random() * 0.4).toFixed(2)})`;
+      el.style.transitionDelay = `${i * 0.45}s`;
+      el.style.setProperty('--rot', `${(Math.random() * 6 - 3).toFixed(1)}deg`);
+      capBox.appendChild(el);
+      const w = el.offsetWidth, h = el.offsetHeight;
+      let x, y, tries = 0;
+      do {
+        x = 20 + Math.random() * Math.max(0, W - w - 40);
+        y = top + Math.random() * Math.max(0, H - top - bottom - h);
+      } while (++tries < 14 && placed.some(r => x < r.x + r.w + 16 && x + w + 16 > r.x && y < r.y + r.h + 12 && y + h + 12 > r.y));
+      placed.push({ x, y, w, h });
+      el.style.left = x + 'px';
+      el.style.top = y + 'px';
+    });
+    void capBox.offsetWidth; // 새 위치에서 페이드 인이 시작되도록
   }
 
   function setMonth(m) {
@@ -361,8 +546,9 @@
     $('#editor').hidden = true;
     resize();
     elapsed = 0; ended = false; curMonth = -1; slideKey = null; particles = [];
-    slides.forEach(s => s.el.classList.remove('on'));
-    caption.classList.remove('show');
+    slides.forEach(s => { s.el.classList.add('jump'); s.el.dataset.pos = 'right'; void s.el.offsetWidth; s.el.classList.remove('jump'); });
+    slideOrder = -1;
+    capBox.classList.remove('show'); capKey = null;
     endEl.hidden = true;
     setNotesOn(notesOn);
     setPlaying(true);
@@ -376,6 +562,9 @@
     setPlaying(false);
     player.hidden = true;
     $('#editor').hidden = false;
+    layoutCarousels();
+    fitWordmark();
+    startHero();
   }
 
   function frame(now) {
@@ -394,16 +583,17 @@
     const list = photos[m];
     if (list.length) {
       const i = Math.min(list.length - 1, Math.floor(f * list.length));
-      setSlide(list[i].id, list[i].url);
+      setSlide(list[i].id, list[i].url, m * 10 + i);
     } else {
-      setSlide(`empty-${m}`, null);
+      setSlide(`empty-${m}`, null, m * 10);
     }
 
     // 그 달의 기록: 달이 시작되면 떠올랐다가 조금 뒤 사라진다
     const note = notes[m].trim();
     const show = notesOn && !!note && !ended && local > 0.4 && local < Math.min(durs[m] - 0.8, 0.4 + NOTE_SHOW);
-    if (show && caption.textContent !== note) caption.textContent = note;
-    caption.classList.toggle('show', show);
+    if (show && capKey !== m) { capKey = m; placeCaptions(note); }
+    if (!show) capKey = null;
+    capBox.classList.toggle('show', show);
 
     player.style.setProperty('--skyA', rgb(mix('skyA', w)));
     player.style.setProperty('--skyB', rgb(mix('skyB', w)));
@@ -463,7 +653,7 @@
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
     for (let m = 0; m < 12; m++) {
-      const x = charX + starts[m] * SPEED - world + 46;
+      const x = charX + starts[m] * SPEED - world + 84;
       if (x < -40 || x > W + 40) continue;
       ctx.fillStyle = '#9b7a60';
       ctx.fillRect(x - 1.5, bandTop - 26, 3, 28);
@@ -475,7 +665,7 @@
       ctx.fillText(`${m + 1}월`, x, bandTop - 32);
     }
 
-    drawCharacter(charX, feetY, world / 9, w, playing);
+    drawCharacter(charX, feetY, world / 9, season, playing);
 
     // 캐릭터 앞쪽으로도 떨어지는 입자
     for (const p of particles) if (p.frontLayer) drawParticle(p);
@@ -529,111 +719,149 @@
     ctx.restore();
   }
 
-  /* ───────── 캐릭터 ───────── */
-  function drawCharacter(x, y, phase, w, moving) {
-    ctx.fillStyle = 'rgba(0,0,0,.13)';
-    ctx.beginPath(); ctx.ellipse(x, y + 1, 17, 4, 0, 0, Math.PI * 2); ctx.fill();
-
-    // 계절이 바뀌는 동안에는 이전 의상 위로 다음 의상이 서서히 덮인다
-    const live = [0, 1, 2, 3].filter(s => w[s] > 0.01);
-    if (live.length === 2) {
-      const [a, b] = live;
-      const incoming = (a + 1) % 4 === b ? b : a;
-      drawOutfit(x, y, phase, OUTFITS[incoming === a ? b : a], 1, moving);
-      drawOutfit(x, y, phase, OUTFITS[incoming], w[incoming], moving);
-    } else {
-      drawOutfit(x, y, phase, OUTFITS[live[0]], 1, moving);
+  /* ───────── 캐릭터 (기린) ───────── */
+  // 별도 캔버스에 그린 뒤 고운 잡티를 얹어 보송보송한 질감을 낸다.
+  const GIRAFFE = { base: [246, 216, 152], light: [252, 235, 198], spot: [204, 146, 92], ear: [224, 170, 118] };
+  const GW = 150, GH = 132, GOX = 62, GOY = 122, GK = 0.9;
+  const gcv = document.createElement('canvas');
+  const gx = gcv.getContext('2d');
+  const fluff = (() => {
+    const c = document.createElement('canvas');
+    c.width = c.height = 96;
+    const x = c.getContext('2d');
+    const d = x.createImageData(96, 96);
+    for (let i = 0; i < d.data.length; i += 4) {
+      d.data[i] = d.data[i + 1] = d.data[i + 2] = Math.random() > 0.5 ? 255 : 120;
+      d.data[i + 3] = Math.random() * 52;
     }
+    x.putImageData(d, 0, 0);
+    return c;
+  })();
+
+  let gS = 0;
+  function sizeGiraffe(scale) {
+    if (gS === scale) return;
+    gS = scale;
+    gcv.width = Math.ceil(GW * scale); gcv.height = Math.ceil(GH * scale);
   }
 
-  function drawOutfit(x, y, phase, o, alpha, moving) {
+  function drawCharacter(x, y, phase, season, moving) {
+    sizeGiraffe(dpr);
+    ctx.fillStyle = 'rgba(0,0,0,.13)';
+    ctx.beginPath(); ctx.ellipse(x + 1, y + 1, 22 * GK, 4.5 * GK, 0, 0, Math.PI * 2); ctx.fill();
+    paintGiraffe(phase, season, moving);
+    ctx.drawImage(gcv, x - GOX * GK, y - GOY * GK, GW * GK, GH * GK);
+  }
+
+  function paintGiraffe(phase, season, moving) {
     const sw = moving ? Math.sin(phase) : 0;
-    const L = 20;
-    const hip = L * Math.cos(0.55 * Math.abs(sw));
-    const sh = -hip - 17; // 어깨 높이
+    const bob = moving ? Math.abs(Math.cos(phase)) * 1.3 : 0;
+    const { base, light, spot, ear } = GIRAFFE;
 
-    const leg = (dir, k) => {
-      const a = sw * 0.55 * dir;
-      const fx = Math.sin(a) * L, fy = -hip + Math.cos(a) * L;
-      ctx.lineWidth = 6;
-      if (o.shorts) {
-        ctx.strokeStyle = rgb(shade(SKIN, k)); line(0, -hip, fx, fy);
-        ctx.lineWidth = 8;
-        ctx.strokeStyle = rgb(shade(o.pants, k)); line(0, -hip, fx * 0.4, -hip + (fy + hip) * 0.4);
-      } else {
-        ctx.strokeStyle = rgb(shade(o.pants, k)); line(0, -hip, fx, fy);
-      }
-      ctx.fillStyle = rgb(shade(o.shoe, k));
-      ctx.beginPath(); ctx.ellipse(fx + 2, fy - 1, 5.5, 3.2, 0, 0, Math.PI * 2); ctx.fill();
+    // 가장자리를 같은 색으로 살짝 번지게 해 털이 일어난 느낌을 준다
+    const fur = (c, blur = 2.4) => { gx.fillStyle = gx.strokeStyle = rgb(c); gx.shadowColor = rgb(c); gx.shadowBlur = blur * gS / 2; };
+    const flat = c => { gx.fillStyle = gx.strokeStyle = c; gx.shadowBlur = 0; };
+    const circ = (cx, cy, r) => { gx.beginPath(); gx.arc(cx, cy, r, 0, 6.29); gx.fill(); };
+    const ell = (cx, cy, rx, ry, rot = 0) => { gx.beginPath(); gx.ellipse(cx, cy, rx, ry, rot, 0, 6.29); gx.fill(); };
+    const seg = (x1, y1, x2, y2, wd) => { gx.lineWidth = wd; gx.beginPath(); gx.moveTo(x1, y1); gx.lineTo(x2, y2); gx.stroke(); };
+    const leg = (hx, a, c) => {
+      gx.save(); gx.translate(hx, -21); gx.rotate(a); fur(c);
+      gx.beginPath(); gx.roundRect(-5.5, 0, 11, 21, 5.5); gx.fill(); gx.restore();
     };
-    const arm = (dir, k) => {
-      const a = sw * 0.6 * dir;
-      const hx = Math.sin(a) * 13, hy = sh + Math.cos(a) * 13;
-      ctx.lineWidth = 5;
-      if (o.sleeve) {
-        ctx.strokeStyle = rgb(shade(o.top, k)); line(0, sh, hx, hy);
-      } else {
-        ctx.strokeStyle = rgb(shade(SKIN, k + 0.08)); line(0, sh, hx, hy);
-        ctx.lineWidth = 6.5;
-        ctx.strokeStyle = rgb(shade(o.top, k)); line(0, sh, hx * 0.35, sh + (hy - sh) * 0.35);
-      }
-      ctx.fillStyle = rgb(shade(SKIN, k + 0.08)); dot(hx, hy, 2.7);
+    const scarf = c => {
+      fur(c, 1.2);
+      seg(1, -41 + Math.sin(phase * 1.3) * 0.8, -9 - (moving ? 3 : 0), -36 + Math.sin(phase * 1.3) * 2, 6);
+      seg(3, -44, 17, -40, 7.5);
+    };
+    const flower = (cx, cy) => {
+      flat('#ff9db8');
+      for (let i = 0; i < 5; i++) circ(cx + Math.cos(i * 1.257) * 2.9, cy + Math.sin(i * 1.257) * 2.9, 2.3);
+      flat('#ffd95a'); circ(cx, cy, 1.7);
     };
 
-    ctx.save();
-    ctx.globalAlpha = alpha;
-    ctx.translate(x, y);
-    ctx.scale(1.15, 1.15);
-    ctx.lineCap = 'round';
+    gx.setTransform(gS, 0, 0, gS, 0, 0);
+    gx.clearRect(0, 0, GW + 1, GH + 1);
+    gx.save();
+    gx.translate(GOX, GOY);
+    gx.lineCap = gx.lineJoin = 'round';
 
-    leg(-1, 0.8);
-    arm(1, 0.8);
-    leg(1, 1);
+    // 뒤쪽 다리 · 꼬리
+    const far = shade(base, 0.87);
+    leg(-12, sw * 0.42, far);
+    leg(9, -sw * 0.42, far);
+    gx.translate(0, -bob);
+    fur(base); circ(-20, -31, 4.4);
+    gx.translate(0, bob);
 
-    // 몸통
-    ctx.fillStyle = rgb(o.top);
-    ctx.beginPath(); ctx.roundRect(-11, -hip - 23, 22, o.len, 9); ctx.fill();
-    if (o.inner) { ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.roundRect(3, -hip - 21, 6, o.len - 5, 3); ctx.fill(); }
-    if (o.belt) { ctx.fillStyle = rgb(o.belt); ctx.fillRect(-11, -hip - 5, 22, 3); }
+    // 앞쪽 다리
+    leg(-8, -sw * 0.42, base);
+    leg(13, sw * 0.42, base);
 
-    arm(-1, 0.9);
+    // 몸통 · 목
+    gx.translate(0, -bob);
+    fur(base);
+    ell(0, -29, 20.5, 14.5);
+    seg(8, -35, 13, -58, 15.5);
+    fur(spot, 1);
+    [[-9, -31, 5], [3, -23, 4.4], [-15, -23, 3.4], [-1, -38, 3.6], [11, -29, 3.8], [8, -48, 3.4], [14, -55, 2.8], [4, -42, 2.4]]
+      .forEach(([cx, cy, r]) => circ(cx, cy, r));
 
-    if (o.scarf) {
-      ctx.fillStyle = rgb(o.scarf);
-      const wave = Math.sin(phase * 1.3) * 0.8;
-      ctx.beginPath(); ctx.roundRect(-21 - (moving ? 3 : 0), -hip - 23 + wave, 12, 5, 2.5); ctx.fill();
-      ctx.beginPath(); ctx.roundRect(-10, -hip - 25, 20, 7, 3.5); ctx.fill();
+    if (season === 0) scarf([226, 87, 76]);
+    if (season === 1) scarf([247, 160, 184]);
+    if (season === 3) scarf([222, 164, 56]);
+
+    // 머리 (걸을 때 살짝 끄덕인다)
+    gx.translate(13, -58);
+    gx.rotate(moving ? Math.sin(phase * 2) * 0.035 : 0);
+    gx.translate(-13, 58);
+
+    fur(base); ell(0, -80, 7.2, 5.2, -0.5); ell(33, -79, 7.2, 5.2, 0.5);
+    fur(ear, 0.8); ell(0.5, -79.6, 4.2, 2.8, -0.5); ell(32.5, -78.6, 4.2, 2.8, 0.5);
+
+    fur(base); circ(16, -70, 17);
+    fur(spot, 1); circ(8, -82, 3.5); circ(21, -84, 3); circ(4, -63, 4.2);
+    fur(light, 2); ell(23, -64, 11.5, 9);
+
+    // 머리 장식: 뿔보다 먼저 그려 뿔이 그 사이로 솟게 한다
+    if (season === 0) {                     // 겨울: 귀마개
+      flat('#e2574c'); gx.beginPath(); gx.arc(16, -70, 18.6, Math.PI * 1.1, Math.PI * 1.9); gx.lineWidth = 3.6; gx.stroke();
+    } else if (season === 2) {              // 여름: 밀짚모자
+      fur([233, 203, 141], 1); ell(16, -86, 21, 4.3);
+      gx.beginPath(); gx.arc(16, -86, 8.6, Math.PI, 0); gx.fill();
+      flat('#c8553d'); gx.fillRect(7.6, -89.4, 16.8, 2.5);
+    } else if (season === 3) {              // 가을: 베레모
+      fur([142, 47, 58], 1); ell(11, -87.5, 13.5, 5.6, -0.16);
+      gx.fillRect(10, -95, 1.7, 3.5);
     }
 
-    // 머리
-    const hy = -hip - 34;
-    ctx.fillStyle = rgb(SKIN); dot(0, hy, 12);
-    ctx.fillStyle = '#2f2a28';
-    ctx.beginPath(); ctx.arc(0, hy, 12, Math.PI * 0.95, Math.PI * 1.9); ctx.lineTo(-3, hy - 3); ctx.fill();
-    dot(5.5, hy + 1, 1.5);
-    ctx.fillStyle = 'rgba(240,120,120,.5)'; dot(6.5, hy + 5.5, 2.4);
+    // 뿔
+    fur(base, 1.6); seg(9, -85, 6.5, -93.5, 5.2); seg(23, -86, 25.5, -93.5, 5.2);
+    fur(spot, 1.6); circ(6, -95.5, 4.5); circ(26, -95.5, 4.5);
 
-    if (o.hat === 'beanie') {
-      ctx.fillStyle = '#e2574c';
-      ctx.beginPath(); ctx.arc(0, hy - 3, 12.6, Math.PI, 0); ctx.fill();
-      ctx.fillStyle = '#f08a80';
-      ctx.beginPath(); ctx.roundRect(-13.2, hy - 6, 26.4, 5, 2.5); ctx.fill();
-      ctx.fillStyle = '#fff'; dot(0, hy - 16.5, 3.6);
-    } else if (o.hat === 'flower') {
-      ctx.fillStyle = '#ff9db8';
-      for (let i = 0; i < 5; i++) dot(-6 + Math.cos(i * 1.257) * 2.6, hy - 10 + Math.sin(i * 1.257) * 2.6, 2);
-      ctx.fillStyle = '#ffd95a'; dot(-6, hy - 10, 1.5);
-    } else if (o.hat === 'straw') {
-      ctx.fillStyle = '#e9cb8d';
-      ctx.beginPath(); ctx.ellipse(1, hy - 8, 17, 3.6, -0.06, 0, Math.PI * 2); ctx.fill();
-      ctx.beginPath(); ctx.arc(0, hy - 8, 9, Math.PI, 0); ctx.fill();
-      ctx.fillStyle = '#c8553d'; ctx.fillRect(-9, hy - 11, 18, 2.4);
-    } else if (o.hat === 'beret') {
-      ctx.fillStyle = '#8e2f3a';
-      ctx.beginPath(); ctx.ellipse(-2, hy - 10, 13.5, 5.6, -0.16, 0, Math.PI * 2); ctx.fill();
-      ctx.fillRect(-2.5, hy - 18, 1.6, 4);
-    }
-    ctx.restore();
+    if (season === 0) { fur([255, 255, 255], 2.4); circ(-1.5, -76, 6.6); circ(34, -75, 6.6); }
+    if (season === 1) { flower(7, -86); flower(16, -89); flower(25, -86.5); }
+
+    // 눈 · 코
+    flat('#15120f'); circ(13, -71, 2.5); circ(29, -70, 2.3);
+    flat('rgba(255,255,255,.9)'); circ(13.8, -71.8, 0.8); circ(29.7, -70.8, 0.7);
+    flat('#5a4038');
+    gx.beginPath(); gx.moveTo(20.6, -67.4); gx.lineTo(26, -67.4); gx.lineTo(23.3, -64.2); gx.closePath();
+    gx.lineWidth = 1.6; gx.stroke(); gx.fill();
+    gx.restore();
+
+    // 보송한 질감과 은은한 입체감
+    gx.setTransform(1, 0, 0, 1, 0, 0);
+    gx.shadowBlur = 0;
+    gx.globalCompositeOperation = 'source-atop';
+    gx.fillStyle = gx.createPattern(fluff, 'repeat');
+    gx.fillRect(0, 0, gcv.width, gcv.height);
+    const lightG = gx.createLinearGradient(0, 0, gcv.width * 0.6, gcv.height);
+    lightG.addColorStop(0, 'rgba(255,255,255,.14)');
+    lightG.addColorStop(0.5, 'rgba(255,255,255,0)');
+    lightG.addColorStop(1, 'rgba(120,80,40,.14)');
+    gx.fillStyle = lightG;
+    gx.fillRect(0, 0, gcv.width, gcv.height);
+    gx.globalCompositeOperation = 'source-over';
   }
 
   /* ───────── 계절 입자: 눈(겨울) · 벚꽃(봄) · 단풍(가을) ───────── */
@@ -694,7 +922,62 @@
     ctx.restore();
   }
 
+  /* ───────── 첫 화면: 워드마크 맞춤 · 걷는 기린 ───────── */
+  const wordmark = $('.wordmark');
+  function fitWordmark() {
+    wordmark.style.fontSize = '100px';
+    const w = wordmark.firstElementChild.offsetWidth;
+    if (w) wordmark.style.fontSize = `${(100 * wordmark.clientWidth / w).toFixed(1)}px`;
+  }
+  fitWordmark();
+  if (document.fonts) document.fonts.ready.then(fitWordmark);
+
+  const heroCv = $('#hero-giraffe');
+  const hx = heroCv.getContext('2d');
+  const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  let heroRaf = 0;
+  function heroFrame(t) {
+    if ($('#editor').hidden) return;
+    const d = Math.min(2, devicePixelRatio || 1);
+    const cw = heroCv.clientWidth, ch = heroCv.clientHeight;
+    if (cw) {
+      if (heroCv.width !== Math.round(cw * d)) { heroCv.width = Math.round(cw * d); heroCv.height = Math.round(ch * d); }
+      hx.setTransform(d, 0, 0, d, 0, 0);
+      hx.clearRect(0, 0, cw, ch);
+
+      // 뒤에서 천천히 도는 꽃
+      hx.save();
+      hx.translate(cw / 2, ch * 0.5);
+      hx.rotate(calm ? 0 : t / 12000);
+      hx.fillStyle = '#ffe4eb';
+      for (let i = 0; i < 8; i++) {
+        hx.rotate(Math.PI / 4);
+        hx.beginPath(); hx.ellipse(0, -ch * 0.3, ch * 0.105, ch * 0.2, 0, 0, 6.29); hx.fill();
+      }
+      hx.fillStyle = '#fff';
+      hx.beginPath(); hx.arc(0, 0, ch * 0.1, 0, 6.29); hx.fill();
+      hx.restore();
+
+      // 제자리에서 걷는 기린 (지금 계절 옷차림)
+      const k = ch * 0.96 / GH;
+      const gx0 = cw / 2 - (GOX + 6) * k, gy0 = ch * 0.04;
+      hx.fillStyle = 'rgba(160,90,110,.16)';
+      hx.beginPath(); hx.ellipse(gx0 + GOX * k, gy0 + GOY * k + 2, 24 * k, 5 * k, 0, 0, 6.29); hx.fill();
+      sizeGiraffe(k * d);
+      paintGiraffe(t / 150, SEASON_OF[new Date().getMonth()], !calm);
+      hx.drawImage(gcv, gx0, gy0, GW * k, GH * k);
+    }
+    if (!calm) heroRaf = requestAnimationFrame(heroFrame);
+  }
+  function startHero() {
+    cancelAnimationFrame(heroRaf);
+    heroRaf = requestAnimationFrame(heroFrame);
+  }
+  startHero();
+  addEventListener('resize', () => { fitWordmark(); layoutCarousels(); if (calm) startHero(); });
+
   /* ───────── 조작 ───────── */
+  $('#play-hero').addEventListener('click', openPlayer);
   $('#play').addEventListener('click', openPlayer);
   $('#back').addEventListener('click', closePlayer);
   $('#end-back').addEventListener('click', closePlayer);
@@ -716,5 +999,6 @@
 
   /* ───────── 시작 ───────── */
   renderGrid();
+  renderIssues();
   loadSaved().then(renderGrid);
 })();
