@@ -378,9 +378,9 @@
     $('#hero-year').textContent = year;
     renderIssues();
     updateCount();
-    document.title = `${year} YearBook`;
+    document.title = `${year} YearBook · 사진으로 돌아보는 나의 한 해`;
   });
-  document.title = `${year} YearBook`;
+  document.title = `${year} YearBook · 사진으로 돌아보는 나의 한 해`;
 
   let toastTimer;
   function toast(msg) {
