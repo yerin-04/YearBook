@@ -130,6 +130,9 @@
   let pendingMonth = 0;
   const esc = s => s.replace(/&/g, '&amp;').replace(/</g, '&lt;');
 
+  const MONTH_EN = ['JANUARY', 'FEBRUARY', 'MARCH', 'APRIL', 'MAY', 'JUNE', 'JULY', 'AUGUST', 'SEPTEMBER', 'OCTOBER', 'NOVEMBER', 'DECEMBER'];
+
+  // 달 카드: 탭 달린 폴더 안에 종이 한 장이 들어 있고, 클립으로 메모가 꽂혀 있는 모양
   function cardHTML(m) {
     const list = photos[m];
     const slots = [];
@@ -140,9 +143,20 @@
         : `<button class="slot empty" aria-label="${m + 1}월 사진 추가">+</button>`);
     }
     return `<section class="card p${m % 4}" data-m="${m}">
-      <header><h3>${m + 1}월</h3><span class="n">${list.length} / ${MAX_PER_MONTH}</span></header>
-      <div class="slots">${slots.join('')}</div>
-      <textarea class="note" rows="2" maxlength="80" placeholder="이 달의 기록이나 한마디" aria-label="${m + 1}월 기록">${esc(notes[m])}</textarea>
+      <div class="tab">YearBook</div>
+      <div class="folder">
+        <div class="sheet">
+          <header>
+            <h3>${m + 1}월</h3>
+            <span class="pill">${esc(year)}. ${String(m + 1).padStart(2, '0')}</span>
+          </header>
+          <div class="slots">${slots.join('')}</div>
+          <textarea class="note" rows="2" maxlength="80" placeholder="이 달의 기록이나 한마디" aria-label="${m + 1}월 기록">${esc(notes[m])}</textarea>
+          <footer><span>@yearbook</span><span>${list.length} / ${MAX_PER_MONTH}</span></footer>
+        </div>
+        <div class="strip"></div>
+      </div>
+      <div class="memo" aria-hidden="true">${MONTH_EN[m]}</div>
     </section>`;
   }
 
@@ -355,6 +369,7 @@
     year = yearInput.value;
     localStorage.setItem('yearbook-year', year);
     $('#hero-year').textContent = year;
+    $('.card .pill', grid).forEach((p, i) => { p.textContent = `${year}. ${String(+p.closest('.card').dataset.m + 1).padStart(2, '0')}`; });
     renderIssues();
     updateCount();
     document.title = `${year} YearBook`;
