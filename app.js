@@ -135,7 +135,7 @@
   const TONE = [0, 1, 0, 1, 2, 0, 1, 2, 0, 1, 2, 2];
   const MONTH_EN = ['JANUARY', 'FEBRUARY', 'MARCH', 'APRIL', 'MAY', 'JUNE', 'JULY', 'AUGUST', 'SEPTEMBER', 'OCTOBER', 'NOVEMBER', 'DECEMBER'];
 
-  // 달 카드: 살짝 기울어진 단색 카드. 왼쪽 위에 번호표, 그 아래 큰 달 이름
+  // 달 카드: 폴라로이드. 위쪽 사진 창에 사진 칸 두 개, 아래 여백에 타자기 글씨로 달 이름과 기록
   function cardHTML(m) {
     const list = photos[m];
     const slots = [];
@@ -145,14 +145,10 @@
         ? `<div class="slot"><img src="${p.url}" alt="${m + 1}월 사진 ${i + 1}"><button class="remove" data-id="${p.id}" aria-label="사진 삭제">×</button></div>`
         : `<button class="slot empty" aria-label="${m + 1}월 사진 추가">+</button>`);
     }
-    return `<section class="card s${SEASON_OF[m]} v${TONE[m]} r${m % 2}" data-m="${m}">
-      <header>
-        <span class="num">${String(m + 1).padStart(2, '0')}</span>
-        <h3>${m + 1}월</h3>
-      </header>
+    return `<section class="card p${m % 4}" data-m="${m}">
       <div class="slots">${slots.join('')}</div>
+      <div class="label"><h3>${m + 1}월 · ${MONTH_EN[m]}</h3><span>${list.length} / ${MAX_PER_MONTH}</span></div>
       <textarea class="note" rows="2" maxlength="80" placeholder="이 달의 기록이나 한마디" aria-label="${m + 1}월 기록">${esc(notes[m])}</textarea>
-      <footer><span>${MONTH_EN[m]}</span><span>${list.length} / ${MAX_PER_MONTH}</span></footer>
     </section>`;
   }
 
@@ -1243,6 +1239,7 @@
       hx.save();
       hx.translate(cw / 2, ch * 0.5);
       hx.rotate(calm ? 0 : t / 12000);
+      hx.scale(0.88, 0.88);
       hx.fillStyle = '#ffe4eb';
       for (let i = 0; i < 8; i++) {
         hx.rotate(Math.PI / 4);

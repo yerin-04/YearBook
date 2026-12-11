@@ -84,7 +84,7 @@ mark { background: var(--hl); color: inherit; padding: 1px 5px; margin: 0 -5px; 
 .t1 { --h: #f08fbb; }
 .t2 { --h: #84cc72; }
 .t3 { --h: #f0a05f; }
-.group-head { display: flex; align-items: center; gap: 12px; margin-bottom: 20px; color: var(--h, var(--pink)); transition: color .35s; }
+.group-head { display: flex; align-items: center; gap: 12px; margin-bottom: 20px; color: var(--ink); }
 .group-head .icon { display: flex; }
 .group-head svg { width: 26px; height: 26px; flex: none; align-self: center; }
 .group-head h2 { font-family: var(--display); font-size: 40px; font-weight: 400; line-height: 1; }
@@ -107,7 +107,7 @@ mark { background: var(--hl); color: inherit; padding: 1px 5px; margin: 0 -5px; 
 /* 12월 옆 마무리 문구 */
 .outro {
   display: grid; place-content: center; justify-items: center; gap: 14px; padding: 28px;
-  border-radius: 28px; background: var(--pink-pale); rotate: -1.6deg; text-align: center;
+  border-radius: 3px; background: #fffcfa; box-shadow: inset 0 0 30px rgba(150, 125, 115, .1); text-align: center;
   font-family: var(--display); font-size: 27px; line-height: 1.45; color: var(--pink);
   transition: transform .35s ease, opacity .35s ease;
 }
@@ -119,59 +119,35 @@ mark { background: var(--hl); color: inherit; padding: 1px 5px; margin: 0 -5px; 
 .dot-btn { flex: none; width: 10px; height: 10px; padding: 0; border: 0; border-radius: 50%; background: #dcdcdc; transition: background .2s, transform .2s; }
 .dot-btn:hover { background: #b5b5b5; }
 .dot-btn.on { background: #8d8d8d; transform: scale(1.3); }
-/* 달 카드: 살짝 기울어진 단색 카드 */
+/* 달 카드: 폴라로이드. 따뜻한 흰색 틀 + 더스티 핑크 사진 창 + 타자기 글씨 */
 .card {
-  position: relative; overflow: hidden; padding: 22px 22px 16px; border-radius: 28px; background: var(--f);
-  transition: transform .35s ease, opacity .35s ease, rotate .35s ease, filter .3s;
+  --mono: "Courier New", ui-monospace, "Pretendard Variable", monospace;
+  --d: #a36f79;
+  position: relative; padding: 18px 18px 16px; border-radius: 3px; background: #fffcfa;
+  box-shadow: inset 0 0 0 1px rgba(120, 100, 95, .08), inset 0 0 30px rgba(150, 125, 115, .1);
+  transition: transform .35s ease, opacity .35s ease, filter .3s;
 }
-.card.r0 { rotate: -1.6deg; }
-.card.r1 { rotate: 1.6deg; }
-.cards > .card:not(.active).r0 { rotate: -4deg; }
-.cards > .card:not(.active).r1 { rotate: 4deg; }
-/* 카드 안쪽의 톤온톤 물결 무늬 */
-.card::before, .card::after {
-  content: ""; position: absolute; pointer-events: none; border-radius: 50%;
-  background: color-mix(in srgb, var(--f) 72%, #fff);
-}
-.card::before { width: 120%; aspect-ratio: 1.5; left: 34%; top: -26%; rotate: -18deg; }
-.card::after { width: 110%; aspect-ratio: 1.6; left: -58%; bottom: -24%; rotate: 24deg; }
-.card > * { position: relative; z-index: 1; }
-/* 계절별 톤온톤: --f 폴더, --d 진한 톤(글씨·테두리), --s 종이에 번지는 연한 톤 */
-.card.s0 { --f: #a9cdf0; --d: #3f78b8; --s: #dcecfa; }   /* 겨울: 하늘 */
-.card.s0.v1 { --f: #c2dcf5; }
-.card.s0.v2 { --f: #93bfe9; }
-.card.s1 { --f: #f9c3dc; --d: #dd4f8c; --s: #fddcec; }   /* 봄: 핑크 */
-.card.s1.v1 { --f: #fcd6e7; }
-.card.s1.v2 { --f: #f5aecf; }
-.card.s2 { --f: #b7e4a8; --d: #3f9a4a; --s: #e1f6d9; }   /* 여름: 연두 */
-.card.s2.v1 { --f: #cdeec1; }
-.card.s2.v2 { --f: #a1d990; }
-.card.s3 { --f: #f8c49a; --d: #d9722a; --s: #fde6d2; }   /* 가을: 주황 */
-.card.s3.v1 { --f: #fbd6b6; }
-.card.s3.v2 { --f: #f4b07e; }
-
-.cards .card.active { filter: drop-shadow(0 16px 22px rgba(120, 90, 60, .18)); }
+.card.p0 { --f: #cdb0b4; }   /* 모브 */
+.card.p1 { --f: #efb9c1; }   /* 핑크 */
+.card.p2 { --f: #ead3d2; }   /* 블러시 */
+.card.p3 { --f: #dba9b0; }   /* 로즈 */
+.cards .card.active { filter: drop-shadow(0 14px 20px rgba(110, 80, 80, .2)); }
 .card.drag { outline: 3px solid var(--d); outline-offset: 3px; }
 
-.card header { margin-bottom: 16px; }
-.card .num {
-  display: inline-block; padding: 3px 10px; border-radius: 8px; background: rgba(255,255,255,.6);
-  color: var(--d); font-size: 12px; font-weight: 700; letter-spacing: .06em; font-variant-numeric: tabular-nums;
+.card .label {
+  display: flex; justify-content: space-between; align-items: baseline; margin-top: 16px;
+  font-family: var(--mono); font-size: 17px; font-weight: 700; letter-spacing: .05em; color: #3a3435;
 }
-.card h3 { margin-top: 10px; font-family: var(--display); font-size: 44px; font-weight: 400; line-height: 1; color: #fff; text-shadow: 0 2px 0 color-mix(in srgb, var(--d) 55%, transparent); }
-.card footer {
-  display: flex; justify-content: space-between; margin-top: 12px;
-  font-size: 11px; font-weight: 700; color: var(--d); letter-spacing: .08em;
-}
+.card h3 { font: inherit; }
+.card .label span { font-size: 13px; font-weight: 400; color: #8a7d7c; }
 
-.slots { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
-.slot { position: relative; aspect-ratio: 3 / 5; border-radius: 16px; overflow: hidden; border: 1.5px solid var(--d); }
+.slots { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+.slot { position: relative; aspect-ratio: 9 / 16; overflow: hidden; background: var(--f); }
 .slot.empty {
-  width: 100%; border-style: dashed; background: rgba(255,255,255,.7);
-  color: var(--d); font-size: 24px; font-weight: 300; opacity: .75;
-  display: grid; place-items: center; transition: opacity .2s, background .2s;
+  width: 100%; color: #fff; font-size: 28px; font-weight: 300;
+  display: grid; place-items: center; transition: filter .2s;
 }
-.slot.empty:hover { opacity: 1; background: #fff; }
+.slot.empty:hover { filter: brightness(.95); }
 .slot img { width: 100%; height: 100%; object-fit: cover; display: block; }
 .slot .remove {
   position: absolute; top: 6px; right: 6px; width: 24px; height: 24px; border-radius: 50%;
@@ -182,12 +158,12 @@ mark { background: var(--hl); color: inherit; padding: 1px 5px; margin: 0 -5px; 
 @media (hover: none) { .slot .remove { opacity: 1; } }
 
 .note {
-  display: block; width: 100%; margin-top: 12px; padding: 10px 12px; resize: none;
-  border: 1.5px solid transparent; border-radius: 14px; background: rgba(255,255,255,.8); outline: none;
-  font-size: 14px; line-height: 1.5; transition: border-color .2s, background .2s;
+  display: block; width: 100%; margin-top: 6px; padding: 6px 0 2px; resize: none;
+  border: 0; border-bottom: 1px dashed transparent; background: none; outline: none;
+  font-family: var(--mono); font-size: 13px; line-height: 1.5; color: #3a3435; transition: border-color .2s;
 }
-.note::placeholder { color: rgba(35,35,35,.36); }
-.note:focus { border-color: var(--d); background: #fff; }
+.note::placeholder { color: #b3a7a5; }
+.note:focus { border-bottom-color: var(--d); }
 
 /* 올해의 이슈 */
 .issues-lead { margin-bottom: 22px; font-size: 15px; line-height: 1.6; }
