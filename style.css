@@ -121,7 +121,6 @@ mark { background: var(--hl); color: inherit; padding: 1px 5px; margin: 0 -5px; 
 .dot-btn.on { background: #8d8d8d; transform: scale(1.3); }
 /* 달 카드: 폴라로이드. 따뜻한 흰색 틀 + 더스티 핑크 사진 창 + 타자기 글씨 */
 .card {
-  --mono: "Courier New", ui-monospace, "Pretendard Variable", monospace;
   --d: #a36f79;
   position: relative; padding: 18px 18px 16px; border-radius: 3px; background: #fffcfa;
   box-shadow: inset 0 0 0 1px rgba(120, 100, 95, .08), inset 0 0 30px rgba(150, 125, 115, .1);
@@ -136,7 +135,7 @@ mark { background: var(--hl); color: inherit; padding: 1px 5px; margin: 0 -5px; 
 
 .card .label {
   display: flex; justify-content: space-between; align-items: baseline; margin-top: 16px;
-  font-family: var(--mono); font-size: 17px; font-weight: 700; letter-spacing: .05em; color: #3a3435;
+  font-family: inherit; font-size: 17px; font-weight: 600; letter-spacing: -.02em; color: #3a3435;
 }
 .card h3 { font: inherit; }
 .card .label span { font-size: 13px; font-weight: 400; color: #8a7d7c; }
@@ -160,7 +159,7 @@ mark { background: var(--hl); color: inherit; padding: 1px 5px; margin: 0 -5px; 
 .note {
   display: block; width: 100%; margin-top: 6px; padding: 6px 0 2px; resize: none;
   border: 0; border-bottom: 1px dashed transparent; background: none; outline: none;
-  font-family: var(--mono); font-size: 13px; line-height: 1.5; color: #3a3435; transition: border-color .2s;
+  font-family: inherit; font-size: 14px; line-height: 1.5; letter-spacing: -.01em; color: #3a3435; transition: border-color .2s;
 }
 .note::placeholder { color: #b3a7a5; }
 .note:focus { border-bottom-color: var(--d); }
