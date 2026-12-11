@@ -130,6 +130,8 @@
   let pendingMonth = 0;
   const esc = s => s.replace(/&/g, '&amp;').replace(/</g, '&lt;');
 
+  // 달마다 쓰는 폴더 색 번호 (0 라일락, 1 핑크, 2 하늘, 3 연보라 회색). 봄은 핑크, 여름은 하늘색으로 시작한다.
+  const THEME = [0, 1, 1, 2, 3, 2, 3, 0, 0, 1, 2, 3];
   const MONTH_EN = ['JANUARY', 'FEBRUARY', 'MARCH', 'APRIL', 'MAY', 'JUNE', 'JULY', 'AUGUST', 'SEPTEMBER', 'OCTOBER', 'NOVEMBER', 'DECEMBER'];
 
   // 달 카드: 탭 달린 폴더 안에 종이 한 장이 들어 있고, 클립으로 메모가 꽂혀 있는 모양
@@ -142,7 +144,7 @@
         ? `<div class="slot"><img src="${p.url}" alt="${m + 1}월 사진 ${i + 1}"><button class="remove" data-id="${p.id}" aria-label="사진 삭제">×</button></div>`
         : `<button class="slot empty" aria-label="${m + 1}월 사진 추가">+</button>`);
     }
-    return `<section class="card p${m % 4}" data-m="${m}">
+    return `<section class="card p${THEME[m]}" data-m="${m}">
       <div class="tab">YearBook</div>
       <div class="folder">
         <div class="sheet">
@@ -165,7 +167,7 @@
   const trackOf = gi => $(`.cards[data-g="${gi}"]`, grid);
 
   function renderGrid() {
-    grid.innerHTML = GROUPS.map((g, gi) => `<section class="group g${g.s}">
+    grid.innerHTML = GROUPS.map((g, gi) => `<section class="group g${g.s} t${THEME[g.months[0]]}">
       <header class="group-head">${ICONS[g.s]}<h2>${g.title}</h2><span class="range">${g.range}</span></header>
       <div class="carousel${g.months.length === 1 ? ' single' : ''}">
         <div class="cards" data-g="${gi}">${g.months.map(cardHTML).join('')}</div>

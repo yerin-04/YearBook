@@ -78,10 +78,15 @@ mark { background: var(--hl); color: inherit; padding: 1px 5px; margin: 0 -5px; 
 .group { margin-bottom: 64px; }
 .g0, .g1, .g2, .g3 { --c: var(--pink); --tint: var(--pink-soft); }
 
-.group-head { display: flex; align-items: baseline; gap: 12px; margin-bottom: 20px; color: var(--pink); }
+/* 계절 제목은 그 묶음 첫 카드의 폴더 색을 따른다 */
+.group.t0 { --h: #9c96e2; }
+.group.t1 { --h: #f08fbb; }
+.group.t2 { --h: #7fa9df; }
+.group.t3 { --h: #aaa4d0; }
+.group-head { display: flex; align-items: center; gap: 12px; margin-bottom: 20px; color: var(--h, var(--pink)); }
 .group-head svg { width: 26px; height: 26px; flex: none; align-self: center; }
 .group-head h2 { font-family: var(--display); font-size: 40px; font-weight: 400; line-height: 1; }
-.group-head .range { padding: 5px 12px; border-radius: 999px; background: var(--pink-soft); font-size: 13px; font-weight: 650; align-self: center; }
+.group-head .range { position: relative; top: 5px; font-size: 14px; font-weight: 650; letter-spacing: .01em; }
 
 /* 좌우로 넘기는 카드 */
 .carousel { position: relative; --cw: min(370px, 78vw); }
