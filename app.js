@@ -28,6 +28,7 @@
     '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="12" r="4.2" fill="currentColor"/><path d="M12 2.5v2.5M12 19v2.5M2.5 12H5M19 12h2.5M5.3 5.3l1.8 1.8M16.9 16.9l1.8 1.8M18.7 5.3l-1.8 1.8M7.1 16.9l-1.8 1.8"/></svg>',
     '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 2l1.8 4.2 3.4-1.4-.8 4 4.1.6-3 2.9 2.6 2.4-4.6.9.4 3.4-3.2-1.6V22h-1.4v-4.6l-3.2 1.6.4-3.4-4.6-.9 2.6-2.4-3-2.9 4.1-.6-.8-4 3.4 1.4z"/></svg>',
   ];
+  const MONTHS = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11];
   const GROUPS = [
     { s: 0, months: [0, 1], title: '겨울', range: '1 – 2월', tag: '한 해의 시작', aside: '새 달력의 첫 장을<br>넘기던 날들' },
     { s: 1, months: [2, 3, 4], title: '봄', range: '3 – 5월', tag: '피어나는 계절' },
@@ -134,7 +135,7 @@
   const TONE = [0, 1, 0, 1, 2, 0, 1, 2, 0, 1, 2, 2];
   const MONTH_EN = ['JANUARY', 'FEBRUARY', 'MARCH', 'APRIL', 'MAY', 'JUNE', 'JULY', 'AUGUST', 'SEPTEMBER', 'OCTOBER', 'NOVEMBER', 'DECEMBER'];
 
-  // 달 카드: 탭 달린 폴더 안에 종이 한 장이 들어 있고, 클립으로 메모가 꽂혀 있는 모양
+  // 달 카드: 살짝 기울어진 단색 카드. 왼쪽 위에 번호표, 그 아래 큰 달 이름
   function cardHTML(m) {
     const list = photos[m];
     const slots = [];
@@ -144,56 +145,66 @@
         ? `<div class="slot"><img src="${p.url}" alt="${m + 1}월 사진 ${i + 1}"><button class="remove" data-id="${p.id}" aria-label="사진 삭제">×</button></div>`
         : `<button class="slot empty" aria-label="${m + 1}월 사진 추가">+</button>`);
     }
-    return `<section class="card s${SEASON_OF[m]} v${TONE[m]}" data-m="${m}">
-      <div class="tab">YearBook</div>
-      <div class="folder">
-        <div class="sheet">
-          <header>
-            <h3>${m + 1}월</h3>
-            <span class="pill">${esc(year)}. ${String(m + 1).padStart(2, '0')}</span>
-          </header>
-          <div class="slots">${slots.join('')}</div>
-          <textarea class="note" rows="2" maxlength="80" placeholder="이 달의 기록이나 한마디" aria-label="${m + 1}월 기록">${esc(notes[m])}</textarea>
-          <footer><span>@yearbook</span><span>${list.length} / ${MAX_PER_MONTH}</span></footer>
-        </div>
-        <div class="strip"></div>
-      </div>
-      <div class="memo" aria-hidden="true">${MONTH_EN[m]}</div>
+    return `<section class="card s${SEASON_OF[m]} v${TONE[m]} r${m % 2}" data-m="${m}">
+      <header>
+        <span class="num">${String(m + 1).padStart(2, '0')}</span>
+        <h3>${m + 1}월</h3>
+      </header>
+      <div class="slots">${slots.join('')}</div>
+      <textarea class="note" rows="2" maxlength="80" placeholder="이 달의 기록이나 한마디" aria-label="${m + 1}월 기록">${esc(notes[m])}</textarea>
+      <footer><span>${MONTH_EN[m]}</span><span>${list.length} / ${MAX_PER_MONTH}</span></footer>
     </section>`;
   }
 
-  // 계절 묶음마다 좌우로 넘기는 캐러셀. 다시 그려도 보고 있던 달이 유지되도록 위치를 기억한다.
-  const carIndex = GROUPS.map(() => 0);
-  const trackOf = gi => $(`.cards[data-g="${gi}"]`, grid);
+  // 1월부터 12월까지 한 줄로 넘기는 캐러셀. 맨 끝(12월 옆)에는 마무리 문구 카드가 있다.
+  // 다시 그려도 보고 있던 달이 유지되도록 위치를 기억한다.
+  let carIndex = 0, headSeason = -1, headRange = '';
+  const track = () => $('.cards', grid);
+  const groupOf = m => GROUPS.find(g => g.months.includes(m));
 
   function renderGrid() {
-    grid.innerHTML = GROUPS.map((g, gi) => `<section class="group g${g.s} t${g.s}">
-      <header class="group-head">${ICONS[g.s]}<h2>${g.title}</h2><span class="range">${g.range}</span></header>
-      <div class="carousel${g.months.length === 1 ? ' single' : ''}">
-        <div class="cards" data-g="${gi}">${g.months.map(cardHTML).join('')}</div>
+    grid.innerHTML = `<section class="group">
+      <header class="group-head"><span class="icon"></span><h2></h2><span class="range"></span></header>
+      <div class="carousel">
+        <div class="cards">${MONTHS.map(cardHTML).join('')}
+          <div class="outro">
+            <p>여기까지 오느라<br>정말 수고했어요.</p>
+            <p class="small">이제 일 년을 함께 걸어 볼까요?</p>
+            <button class="primary" data-play>✦ 재생하기</button>
+          </div>
+        </div>
       </div>
-      <div class="dots" data-g="${gi}">${g.months.map((m, i) => `<button class="dot-btn" data-i="${i}" aria-label="${m + 1}월 보기"></button>`).join('')}</div>
-      ${g.aside && g.months.length === 1 ? `<p class="aside wide">${g.aside}</p>` : ''}
-    </section>`).join('');
+      <div class="dots">${MONTHS.map(m => `<button class="dot-btn t${SEASON_OF[m]}" data-i="${m}" aria-label="${m + 1}월 보기"></button>`).join('')}</div>
+    </section>`;
+    headSeason = -1; headRange = '';
     layoutCarousels();
     updateCount();
   }
 
-  function markActive(gi) {
-    const t = trackOf(gi), i = carIndex[gi];
-    [...t.children].forEach((c, k) => c.classList.toggle('active', k === i));
-    $$(`.dots[data-g="${gi}"] .dot-btn`, grid).forEach((d, k) => d.classList.toggle('on', k === i));
+  function markActive() {
+    const i = carIndex;
+    [...track().children].forEach((c, k) => c.classList.toggle('active', k === i));
+    $$('.dots .dot-btn', grid).forEach((d, k) => d.classList.toggle('on', k === i));
+    // 가운데 온 달의 계절로 제목과 색을 바꾼다
+    const g = groupOf(Math.min(11, i));
+    if (g.s !== headSeason) {
+      headSeason = g.s;
+      $('.group', grid).className = `group t${g.s}`;
+      $('.group-head .icon', grid).innerHTML = ICONS[g.s];
+      $('.group-head h2', grid).textContent = g.title;
+    }
+    if (g.range !== headRange) { headRange = g.range; $('.group-head .range', grid).textContent = g.range; }
   }
-  function goCard(gi, i, smooth = true) {
-    const t = trackOf(gi);
+  function goCard(i, smooth = true) {
+    const t = track();
     i = Math.max(0, Math.min(t.children.length - 1, i));
-    carIndex[gi] = i;
+    carIndex = i;
     const c = t.children[i];
     t.scrollTo({ left: c.offsetLeft - (t.clientWidth - c.offsetWidth) / 2, behavior: smooth ? 'smooth' : 'instant' });
-    markActive(gi);
+    markActive();
   }
   function layoutCarousels() {
-    if (!grid.hidden) GROUPS.forEach((_, gi) => goCard(gi, carIndex[gi], false));
+    if (!grid.hidden && track()) goCard(carIndex, false);
   }
 
   // 밀어서 넘기면 가운데에 온 카드가 선택된다
@@ -206,8 +217,7 @@
       const d = Math.abs(c.offsetLeft + c.offsetWidth / 2 - mid);
       if (d < dist) { dist = d; best = i; }
     });
-    const gi = +t.dataset.g;
-    if (best !== carIndex[gi]) { carIndex[gi] = best; markActive(gi); }
+    if (best !== carIndex) { carIndex = best; markActive(); }
   }, true);
 
   // 마우스로 잡아 끌기
@@ -233,7 +243,7 @@
     dragged = true;
     setTimeout(() => { dragged = false; }, 60);
     t.classList.remove('dragging');
-    goCard(+t.dataset.g, carIndex[+t.dataset.g]);
+    goCard(carIndex);
   });
 
   function updateCount() {
@@ -250,13 +260,12 @@
   grid.addEventListener('click', e => {
     if (dragged) return; // 끌다가 놓은 건 클릭으로 치지 않는다
     const dotBtn = e.target.closest('.dot-btn');
-    if (dotBtn) return goCard(+dotBtn.parentElement.dataset.g, +dotBtn.dataset.i);
+    if (dotBtn) return goCard(+dotBtn.dataset.i);
+    const item = e.target.closest('.cards > *');
+    if (item && !item.classList.contains('active')) return goCard([...item.parentElement.children].indexOf(item));
+    if (e.target.closest('[data-play]')) return $('#play').click();
     const card = e.target.closest('.card');
     if (!card) return;
-    if (!card.classList.contains('active')) {
-      const t = card.parentElement;
-      return goCard(+t.dataset.g, [...t.children].indexOf(card));
-    }
     const m = +card.dataset.m;
     const rm = e.target.closest('.remove');
     if (rm) return removePhoto(m, rm.dataset.id);
@@ -371,7 +380,6 @@
     year = yearInput.value;
     localStorage.setItem('yearbook-year', year);
     $('#hero-year').textContent = year;
-    $('.card .pill', grid).forEach((p, i) => { p.textContent = `${year}. ${String(+p.closest('.card').dataset.m + 1).padStart(2, '0')}`; });
     renderIssues();
     updateCount();
     document.title = `${year} YearBook`;
