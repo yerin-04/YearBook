@@ -239,14 +239,14 @@ mark { background: var(--hl); color: inherit; padding: 1px 5px; margin: 0 -5px; 
 /* 사진은 옆으로 밀려 들어오고 나간다: data-pos = right(대기) · center · left */
 .slide { position: absolute; inset: 0; overflow: hidden; pointer-events: none; }
 .slide .blur { opacity: 0; transition: opacity 1s ease; }
-.slide[data-pos="center"] .blur { opacity: 1; }
+.slide[data-pos="center"] .blur { opacity: .22; }   /* 사진 색은 살짝만 비친다 */
 .slide img { translate: 110vw 0; transition: translate 1s cubic-bezier(.65, 0, .2, 1); }
 .slide[data-pos="left"] img { translate: -110vw 0; }
 .slide[data-pos="center"] img { translate: 0 0; }
 .slide.jump img, .slide.jump .blur { transition: none; }
 .slide .blur {
   position: absolute; inset: -60px; background-size: cover; background-position: center;
-  filter: blur(40px) brightness(.62) saturate(1.1);
+  filter: blur(40px);
 }
 .slide img {
   position: absolute; left: 32px; top: 84px;
@@ -271,7 +271,9 @@ mark { background: var(--hl); color: inherit; padding: 1px 5px; margin: 0 -5px; 
 }
 #captions.show .cap { opacity: 1; transform: translateY(0) rotate(var(--rot, 0deg)); }
 
-#bubble {
+/* 기린 머리 위 월 말풍선은 쓰지 않는다 (월은 상단 단계 표시와 큰 숫자로 보여 준다) */
+#bubble { display: none !important; }
+#bubble.unused {
   position: absolute; bottom: 132px; left: 0; transform: translateX(-50%);
   padding: 6px 15px 7px; border-radius: 999px; background: #fff; color: var(--pink);
   font-family: var(--display); font-size: 18px; line-height: 1.2;
@@ -297,13 +299,23 @@ mark { background: var(--hl); color: inherit; padding: 1px 5px; margin: 0 -5px; 
 .hud button { font-weight: 500; white-space: nowrap; color: var(--sub); transition: color .2s, background .2s; }
 .hud button:hover { color: var(--ink); }
 .ticks-wrap { position: relative; margin: 0 auto; }
-#ticks { display: flex; list-style: none; padding: 0; gap: 6px; }
-#ticks button { width: 34px; height: 40px; padding: 0; font-size: 14px; color: #c9c9c9; }
-#ticks button.has { color: var(--ink); }
-#ticks button.now { color: var(--pink); font-weight: 800; }
+/* 월 표시: 동그라미 단계가 짧은 선으로 이어진다. 지나온 달은 분홍, 지금 달은 채워진 동그라미 */
+#ticks { position: relative; z-index: 1; display: flex; align-items: center; list-style: none; padding: 0; margin: 0; }
+#ticks li { display: flex; align-items: center; }
+#ticks li + li::before { content: ""; width: 10px; height: 2px; background: #e6e6e6; transition: background .4s; }
+#ticks li.done + li.done::before, #ticks li.done::before { background: var(--pink); }
+#ticks li:first-child::before { display: none; }
+#ticks button {
+  flex: none; width: 26px; height: 26px; padding: 0; border-radius: 50%; border: 1.5px solid #e6e6e6; background: #fff;
+  font-size: 12px; font-weight: 600; line-height: 1; color: #c4c4c4; font-variant-numeric: tabular-nums;
+  transition: color .3s, border-color .3s, background .3s;
+}
+#ticks button.has { color: var(--sub); border-color: #cfcfcf; }
+#ticks li.done button { color: var(--pink); border-color: var(--pink); }
+#ticks button.now, #ticks li.done button.now { color: #fff; border-color: transparent; background: transparent; }
 #tick-bar {
-  position: absolute; left: 0; bottom: 0; width: 34px; height: 3px; border-radius: 3px; background: var(--pink);
-  transition: transform .55s cubic-bezier(.65, 0, .2, 1), width .3s; pointer-events: none;
+  position: absolute; left: 0; top: 0; width: 26px; height: 26px; border-radius: 50%; background: var(--pink);
+  transition: transform .55s cubic-bezier(.65, 0, .2, 1); pointer-events: none;
 }
 #notes-toggle[aria-pressed="true"] { color: var(--ink); font-weight: 650; }
 .hud #toggle { min-width: 84px; padding: 9px 16px; border-radius: 999px; background: var(--pink); color: #fff; font-weight: 650; }
@@ -312,8 +324,8 @@ mark { background: var(--hl); color: inherit; padding: 1px 5px; margin: 0 -5px; 
 @media (max-width: 860px) {
   .hud { gap: 14px; padding: 0 16px; }
   .hud .logo { display: none; }
-  #ticks { gap: 0; }
-  #ticks button { width: 28px; }
+  #ticks li + li::before { width: 6px; }
+  #ticks button { width: 24px; height: 24px; }
 }
 @media (max-width: 640px) {
   .hud { height: auto; flex-wrap: wrap; gap: 0 14px; padding: 8px 14px 0; }
@@ -321,12 +333,12 @@ mark { background: var(--hl); color: inherit; padding: 1px 5px; margin: 0 -5px; 
   .hud #back { order: 1; }
   .hud .logo { display: none; }
   .hud #back { margin-right: auto; }
-  .hud #save-video { order: 2; }
   .hud #notes-toggle { order: 2; }
   .hud #toggle { order: 3; min-width: 0; padding: 7px 13px; }
-  .ticks-wrap { order: 4; width: 100%; margin: 4px 0 0; }
-  #ticks li { flex: 1; min-width: 0; }
-  #ticks button { width: 100%; height: 34px; font-size: 13px; }
+  .ticks-wrap { order: 4; width: 100%; margin: 6px 0 8px; }
+  #ticks { justify-content: center; }
+  #ticks li + li::before { width: 5px; }
+  #ticks button { width: 22px; height: 22px; font-size: 11px; }
   .slide img { top: 112px; height: calc(100% - 112px - 128px); }
 }
 
@@ -356,7 +368,7 @@ mark { background: var(--hl); color: inherit; padding: 1px 5px; margin: 0 -5px; 
   position: absolute; left: 50%; bottom: -3vw; transform: translateX(-50%);
   font-family: var(--display); font-size: 21vw; line-height: 1; white-space: nowrap; color: #fff; opacity: .16; pointer-events: none;
 }
-.end-actions { display: flex; gap: 8px; margin-top: 22px; position: relative; }
+.end-actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; margin-top: 22px; position: relative; }
 
 /* ───────── 토스트 ───────── */
 #toast {

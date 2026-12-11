@@ -517,13 +517,13 @@
     void capBox.offsetWidth; // 새 위치에서 페이드 인이 시작되도록
   }
 
-  // 현재 달 표시 막대가 숫자 사이를 미끄러지듯 옮겨 간다
+  // 현재 달을 나타내는 분홍 동그라미가 단계 사이를 미끄러지듯 옮겨 간다
   function moveTickBar() {
     const li = ticks.children[curMonth];
     if (!li) return;
-    const bar = $('#tick-bar');
-    bar.style.width = li.offsetWidth + 'px';
-    bar.style.transform = `translateX(${li.offsetLeft}px)`;
+    const btn = li.lastElementChild, bar = $('#tick-bar');
+    bar.style.width = bar.style.height = btn.offsetWidth + 'px';
+    bar.style.transform = `translate(${btn.offsetLeft}px, ${btn.offsetTop}px)`;
   }
 
   function setMonth(m) {
@@ -534,7 +534,7 @@
     bubble.classList.remove('pop');
     void bubble.offsetWidth;
     bubble.classList.add('pop');
-    $$('button', ticks).forEach((b, i) => b.classList.toggle('now', i === m));
+    $$('li', ticks).forEach((li, i) => { li.classList.toggle('done', i <= m); li.lastElementChild.classList.toggle('now', i === m); });
     moveTickBar();
   }
 
@@ -958,6 +958,7 @@
 
   async function startRecording() {
     if (recState) return;
+    endEl.hidden = true;
     const mime = ['video/mp4;codecs=avc1.42E01E', 'video/mp4', 'video/webm;codecs=vp9', 'video/webm;codecs=vp8', 'video/webm']
       .find(t => window.MediaRecorder && MediaRecorder.isTypeSupported(t));
     if (!mime || !recCv.captureStream) return toast('이 브라우저에서는 영상 저장을 지원하지 않아요');
@@ -1080,20 +1081,6 @@
       }
     }
 
-    // 말풍선
-    const label = `${m + 1}월`;
-    ctx.font = `18px "Bagel Fat One", ${TEXT_FONT}`;
-    const bw = ctx.measureText(label).width + 30, bx = charX + 14, by = H - 132 - 34;
-    ctx.save();
-    ctx.shadowColor = 'rgba(0,0,0,.18)'; ctx.shadowBlur = 20; ctx.shadowOffsetY = 6;
-    ctx.fillStyle = '#fff';
-    ctx.beginPath(); ctx.roundRect(bx - bw / 2, by, bw, 34, 17); ctx.fill();
-    ctx.restore();
-    ctx.fillStyle = '#fff';
-    ctx.beginPath(); ctx.moveTo(bx - 7, by + 32); ctx.lineTo(bx + 7, by + 32); ctx.lineTo(bx, by + 40); ctx.fill();
-    ctx.fillStyle = '#f2668b'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-    ctx.fillText(label, bx, by + 18);
-
     // 마지막 인사
     if (over >= 0) {
       const a = clamp01(over / 0.9);
@@ -1126,9 +1113,8 @@
     ctx.save();
     ctx.globalAlpha = alpha;
     ctx.imageSmoothingQuality = 'high';
+    ctx.globalAlpha = alpha * 0.22; // 사진 색은 살짝만 비치고 계절 하늘색이 유지된다
     ctx.drawImage(md.tiny, -W * 0.05, -H * 0.05, W * 1.1, H * 1.1);
-    ctx.fillStyle = 'rgba(0,0,0,.36)';
-    ctx.fillRect(0, 0, W, H);
     ctx.restore();
   }
 
