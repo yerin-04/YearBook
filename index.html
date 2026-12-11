@@ -15,7 +15,8 @@
         <input id="year" inputmode="numeric" maxlength="4" aria-label="연도">
         <h1>연말정산</h1>
       </div>
-      <p>월마다 사진을 한두 장 골라 주세요. 작은 친구가 일 년을 걸으며 보여 줄게요.</p>
+      <p class="lead">올 한 해는 어땠나요? 지난 일 년을 함께 돌아봐요.</p>
+      <p>월마다 기억나는 사진을 한두 장 고르고, 짧은 기록도 남겨 보세요.</p>
     </header>
 
     <div id="grid"></div>
@@ -31,6 +32,7 @@
     <div class="slide"><div class="blur"></div><img alt=""></div>
     <div class="slide"><div class="blur"></div><img alt=""></div>
     <canvas id="scene"></canvas>
+    <p id="caption"></p>
     <div id="bubble">1월</div>
 
     <nav class="hud">
@@ -38,6 +40,7 @@
       <ol id="ticks"></ol>
       <button id="toggle">일시정지</button>
     </nav>
+    <button id="notes-toggle" aria-pressed="true">글 끄기</button>
 
     <div id="end" hidden>
       <p class="end-year"></p>
