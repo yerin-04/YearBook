@@ -152,13 +152,11 @@
 
   function renderGrid() {
     grid.innerHTML = GROUPS.map((g, gi) => `<section class="group g${g.s}">
-      <header class="group-head">${ICONS[g.s]}<h2>${g.title}</h2><span class="range">${g.range}</span><span class="tag">/ ${g.tag} /</span></header>
+      <header class="group-head">${ICONS[g.s]}<h2>${g.title}</h2><span class="range">${g.range}</span></header>
       <div class="carousel${g.months.length === 1 ? ' single' : ''}">
-        <button class="car-btn prev" aria-label="이전 달">←</button>
         <div class="cards" data-g="${gi}">${g.months.map(cardHTML).join('')}</div>
-        <button class="car-btn next" aria-label="다음 달">→</button>
       </div>
-      <div class="dots" data-g="${gi}">${g.months.map((m, i) => `<button class="dot-btn" data-i="${i}" aria-label="${m + 1}월 보기"><span>${m + 1}월</span></button>`).join('')}</div>
+      <div class="dots" data-g="${gi}">${g.months.map((m, i) => `<button class="dot-btn" data-i="${i}" aria-label="${m + 1}월 보기"></button>`).join('')}</div>
       ${g.aside && g.months.length === 1 ? `<p class="aside wide">${g.aside}</p>` : ''}
     </section>`).join('');
     layoutCarousels();
@@ -169,8 +167,6 @@
     const t = trackOf(gi), i = carIndex[gi];
     [...t.children].forEach((c, k) => c.classList.toggle('active', k === i));
     $$(`.dots[data-g="${gi}"] .dot-btn`, grid).forEach((d, k) => d.classList.toggle('on', k === i));
-    $('.prev', t.parentElement).disabled = i === 0;
-    $('.next', t.parentElement).disabled = i === t.children.length - 1;
   }
   function goCard(gi, i, smooth = true) {
     const t = trackOf(gi);
@@ -239,11 +235,6 @@
     if (dragged) return; // 끌다가 놓은 건 클릭으로 치지 않는다
     const dotBtn = e.target.closest('.dot-btn');
     if (dotBtn) return goCard(+dotBtn.parentElement.dataset.g, +dotBtn.dataset.i);
-    const arrow = e.target.closest('.car-btn');
-    if (arrow) {
-      const gi = +$('.cards', arrow.parentElement).dataset.g;
-      return goCard(gi, carIndex[gi] + (arrow.classList.contains('next') ? 1 : -1));
-    }
     const card = e.target.closest('.card');
     if (!card) return;
     if (!card.classList.contains('active')) {
@@ -453,6 +444,7 @@
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     charX = Math.max(84, W * 0.28);
     bubble.style.left = charX + 14 + 'px';
+    moveTickBar();
   }
 
   // 사진은 걷는 방향에 맞춰 오른쪽에서 밀려 들어오고 왼쪽으로 빠진다 (뒤로 이동하면 반대)
@@ -482,7 +474,7 @@
     capBox.classList.remove('show');
     capBox.innerHTML = '';
     const placed = [];
-    const top = W < 860 ? 120 : 92, bottom = 200;
+    const top = W < 640 ? 128 : 92, bottom = 200;
     note.split('\n').map(t => t.trim()).filter(Boolean).slice(0, 4).forEach((text, i) => {
       const el = document.createElement('p');
       el.className = 'cap';
@@ -504,6 +496,15 @@
     void capBox.offsetWidth; // 새 위치에서 페이드 인이 시작되도록
   }
 
+  // 현재 달 표시 막대가 숫자 사이를 미끄러지듯 옮겨 간다
+  function moveTickBar() {
+    const li = ticks.children[curMonth];
+    if (!li) return;
+    const bar = $('#tick-bar');
+    bar.style.width = li.offsetWidth + 'px';
+    bar.style.transform = `translateX(${li.offsetLeft}px)`;
+  }
+
   function setMonth(m) {
     if (m === curMonth) return;
     curMonth = m;
@@ -513,6 +514,7 @@
     void bubble.offsetWidth;
     bubble.classList.add('pop');
     $$('button', ticks).forEach((b, i) => b.classList.toggle('now', i === m));
+    moveTickBar();
   }
 
   function setPlaying(v) {
@@ -675,7 +677,7 @@
   function drawSun(a) {
     if (a <= 0.01) return;
     const small = W < 640;
-    const cx = small ? 58 : 96, cy = small ? 128 : 100, R = small ? 26 : 34;
+    const cx = small ? 58 : 96, cy = small ? 168 : 136, R = small ? 26 : 34;
     const far = Math.hypot(W, H);
     ctx.save();
     ctx.globalAlpha = a;

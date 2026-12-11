@@ -51,11 +51,15 @@
     <div id="bubble">1월</div>
 
     <nav class="hud">
+      <span class="logo">YEARBOOK</span>
       <button id="back">← 편집</button>
-      <ol id="ticks"></ol>
+      <div class="ticks-wrap">
+        <ol id="ticks"></ol>
+        <span id="tick-bar"></span>
+      </div>
+      <button id="notes-toggle" aria-pressed="true">글 끄기</button>
       <button id="toggle">일시정지</button>
     </nav>
-    <button id="notes-toggle" aria-pressed="true">글 끄기</button>
 
     <div id="end" hidden>
       <p class="end-year"></p>
