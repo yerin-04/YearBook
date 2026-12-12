@@ -6,6 +6,7 @@
 
   /* ───────── 설정 ───────── */
   const MAX_PER_MONTH = 2;
+  const MAX_NOTES = 4; // 한 달에 넣을 수 있는 글 수 (재생 화면에 한꺼번에 뜨는 수)
   const PHOTO_SEC = 4.5;   // 사진 한 장이 보이는 시간
   const NOTE_SEC = 4.5;    // 사진 없이 글만 있는 달
   const EMPTY_SEC = 1.6;   // 아무것도 없는 달을 지나가는 시간
@@ -133,6 +134,27 @@
 
   // 카드 색은 계절 색(겨울 하늘 · 봄 핑크 · 여름 연두 · 가을 주황)의 톤온톤. 같은 계절 안에서 달마다 농도만 달라진다.
   const TONE = [0, 1, 0, 1, 2, 0, 1, 2, 0, 1, 2, 2];
+  // 달마다 글을 여러 개 적을 수 있다. 저장은 줄바꿈으로 이어 붙인 문자열 그대로(notes[m])
+  function notesHTML(m) {
+    const lines = notes[m].split('\n');
+    const rows = lines.map((t, i) => `<div class="note-row">
+        <input class="note" type="text" maxlength="60" placeholder="${i ? '한마디 더' : '이 달의 기록이나 한마디'}" aria-label="${m + 1}월 기록 ${i + 1}" value="${esc(t).replace(/"/g, '&quot;')}">
+        ${lines.length > 1 ? `<button class="note-del" data-i="${i}" aria-label="이 글 삭제">×</button>` : ''}
+      </div>`).join('');
+    return `<div class="notes">${rows}${lines.length < MAX_NOTES ? '<button class="note-add">+ 글 추가</button>' : ''}</div>`;
+  }
+  const saveNotes = () => { localStorage.setItem('yearbook-notes', JSON.stringify(notes)); updateCount(); };
+  // 카드 한 장만 다시 그린다 (보고 있던 위치와 선택 상태 유지)
+  function refreshCard(m) {
+    const old = $(`.card[data-m="${m}"]`, grid);
+    const box = document.createElement('div');
+    box.innerHTML = cardHTML(m);
+    const el = box.firstElementChild;
+    el.classList.toggle('active', old.classList.contains('active'));
+    old.replaceWith(el);
+    return el;
+  }
+
   const MONTH_EN = ['JANUARY', 'FEBRUARY', 'MARCH', 'APRIL', 'MAY', 'JUNE', 'JULY', 'AUGUST', 'SEPTEMBER', 'OCTOBER', 'NOVEMBER', 'DECEMBER'];
 
   // 달 카드: 폴라로이드. 위쪽 사진 창에 사진 칸 두 개, 아래 여백에 타자기 글씨로 달 이름과 기록
@@ -148,7 +170,7 @@
     return `<section class="card p${m % 4}" data-m="${m}">
       <div class="slots">${slots.join('')}</div>
       <div class="label"><h3>${m + 1}월 · ${MONTH_EN[m]}</h3><span>${list.length} / ${MAX_PER_MONTH}</span></div>
-      <textarea class="note" rows="2" maxlength="80" placeholder="이 달의 기록이나 한마디" aria-label="${m + 1}월 기록">${esc(notes[m])}</textarea>
+      ${notesHTML(m)}
     </section>`;
   }
 
@@ -219,7 +241,7 @@
   // 마우스로 잡아 끌기
   let drag = null, dragged = false;
   grid.addEventListener('pointerdown', e => {
-    if (e.pointerType !== 'mouse' || e.button !== 0 || e.target.closest('textarea')) return;
+    if (e.pointerType !== 'mouse' || e.button !== 0 || e.target.closest('textarea, input')) return;
     const t = e.target.closest('.cards');
     if (t) drag = { t, x: e.clientX, left: t.scrollLeft, moved: false };
   });
@@ -265,6 +287,15 @@
     const m = +card.dataset.m;
     const rm = e.target.closest('.remove');
     if (rm) return removePhoto(m, rm.dataset.id);
+    if (e.target.closest('.note-add')) return addNote(m);
+    const del = e.target.closest('.note-del');
+    if (del) {
+      const lines = notes[m].split('\n');
+      lines.splice(+del.dataset.i, 1);
+      notes[m] = lines.join('\n');
+      saveNotes();
+      return refreshCard(m);
+    }
     if (e.target.closest('.slot.empty')) {
       pendingMonth = m;
       fileInput.value = '';
@@ -273,9 +304,22 @@
   });
   grid.addEventListener('input', e => {
     if (!e.target.classList.contains('note')) return;
-    notes[+e.target.closest('.card').dataset.m] = e.target.value;
-    localStorage.setItem('yearbook-notes', JSON.stringify(notes));
-    updateCount();
+    const card = e.target.closest('.card');
+    notes[+card.dataset.m] = $$('.note', card).map(n => n.value.replace(/\n/g, ' ')).join('\n');
+    saveNotes();
+  });
+  function addNote(m) {
+    if (notes[m].split('\n').length >= MAX_NOTES) return;
+    notes[m] += '\n';
+    saveNotes();
+    const inputs = $$('.note', refreshCard(m));
+    inputs[inputs.length - 1].focus({ preventScroll: true });
+  }
+  // 엔터를 누르면 글 한 줄이 더 생긴다
+  grid.addEventListener('keydown', e => {
+    if (e.key !== 'Enter' || e.isComposing || !e.target.classList.contains('note')) return;
+    e.preventDefault();
+    addNote(+e.target.closest('.card').dataset.m);
   });
   fileInput.addEventListener('change', () => addFiles(pendingMonth, fileInput.files));
 
@@ -496,7 +540,7 @@
     capBox.innerHTML = '';
     const placed = [];
     const top = W < 640 ? 128 : 92, bottom = 200;
-    note.split('\n').map(t => t.trim()).filter(Boolean).slice(0, 4).forEach((text, i) => {
+    note.split('\n').map(t => t.trim()).filter(Boolean).slice(0, MAX_NOTES).forEach((text, i) => {
       const el = document.createElement('p');
       el.className = 'cap';
       el.textContent = text;
@@ -531,6 +575,9 @@
     curMonth = m;
     bubble.textContent = `${m + 1}월`;
     ghost.textContent = m + 1;
+    ghost.classList.remove('show');
+    void ghost.offsetWidth;
+    ghost.classList.add('show'); // 달이 바뀐 직후에만 잠깐 떴다가 사라진다
     bubble.classList.remove('pop');
     void bubble.offsetWidth;
     bubble.classList.add('pop');
@@ -1035,10 +1082,6 @@
     bg.addColorStop(1, rgb(mix('skyB', w)));
     ctx.fillStyle = bg;
     ctx.fillRect(0, 0, W, H);
-    ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-    ctx.font = `${Math.min(W * 0.34, H * 0.52)}px "Bagel Fat One", ${TEXT_FONT}`;
-    ctx.fillStyle = rgb(mix('accent', w), 0.2);
-    ctx.fillText(m + 1, W / 2, H * 0.47);
 
     // 사진: 옆으로 밀려 들어오고 나간다
     const sl = st.slide, list = photos[m];
@@ -1056,6 +1099,15 @@
     recPhoto(sl.prev, -dir * p * W * 1.1, 1.045);
     recPhoto(sl.cur, dir * (1 - p) * W * 1.1, 1 + 0.045 * (1 - Math.pow(1 - clamp01(age / 9), 2)));
 
+    // 반투명한 큰 월 숫자: 달이 바뀐 직후에만 사진 위에 잠깐 뜬다
+    const ghostA = 0.2 * clamp01(local / 0.3) * clamp01((2.4 - local) / 0.7);
+    if (ghostA > 0) {
+      ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      ctx.font = `${Math.min(W * 0.34, H * 0.52)}px "Bagel Fat One", ${TEXT_FONT}`;
+      ctx.fillStyle = rgb(mix('accent', w), ghostA);
+      ctx.fillText(m + 1, W / 2, H * 0.44);
+    }
+
     // 해 · 계절 입자 · 나무 · 땅 · 기린
     draw(w, SEASON_OF[m], dt, false);
 
@@ -1071,10 +1123,10 @@
         ctx.save();
         ctx.translate(c.x, c.y + (1 - aIn) * 14);
         ctx.rotate(c.rot);
-        ctx.globalAlpha = a;
-        ctx.font = `700 ${c.size}px ${TEXT_FONT}`;
+        ctx.globalAlpha = a * 0.72; // 글은 살짝 비치게
+        ctx.font = `${c.size}px "Bagel Fat One", ${TEXT_FONT}`;
         ctx.textAlign = 'left'; ctx.textBaseline = 'top';
-        ctx.shadowColor = 'rgba(0,0,0,.6)'; ctx.shadowBlur = 14; ctx.shadowOffsetY = 2;
+        ctx.shadowColor = 'rgba(0,0,0,.3)'; ctx.shadowBlur = 12; ctx.shadowOffsetY = 2;
         ctx.fillStyle = '#fff';
         c.lines.forEach((t, i) => ctx.fillText(t, 0, i * c.size * 1.4));
         ctx.restore();
@@ -1120,12 +1172,12 @@
 
   function recPhoto(md, dx, scale) {
     if (!md || Math.abs(dx) >= W * 1.09) return;
-    const pad = W < 640 ? 14 : 32, top = 36, bottom = 128;
+    const pad = W * (W < H ? 0.08 : 0.16), top = 60, bottom = 240; // 화면 재생과 같은 여백: 사진은 작게, 기린 위쪽에 둔다
     const bw = W - pad * 2, bh = H - top - bottom;
     const k = Math.min(bw / md.img.width, bh / md.img.height) * scale;
     const dw = md.img.width * k, dh = md.img.height * k;
     ctx.save();
-    ctx.shadowColor = 'rgba(0,0,0,.4)'; ctx.shadowBlur = 40; ctx.shadowOffsetY = 18;
+    ctx.shadowColor = 'rgba(255,255,255,.95)'; ctx.shadowBlur = 34; ctx.shadowOffsetY = 6;
     ctx.imageSmoothingQuality = 'high';
     ctx.drawImage(md.img, pad + (bw - dw) / 2 + dx, top + (bh - dh) / 2, dw, dh);
     ctx.restore();
@@ -1134,9 +1186,9 @@
   // 글을 줄 단위로 나눠 랜덤한 자리에 배치 (화면 재생과 같은 규칙)
   function layoutRecCaps(note) {
     const placed = [], top = 40, bottom = 200, maxW = Math.min(520, W - 40);
-    return note.split('\n').map(t => t.trim()).filter(Boolean).slice(0, 4).map((text, i) => {
+    return note.split('\n').map(t => t.trim()).filter(Boolean).slice(0, MAX_NOTES).map((text, i) => {
       const size = Math.round((W < 900 ? 24 : 29) * (0.9 + Math.random() * 0.4));
-      ctx.font = `700 ${size}px ${TEXT_FONT}`;
+      ctx.font = `${size}px "Bagel Fat One", ${TEXT_FONT}`;
       const lines = [];
       let cur = '';
       for (const ch of text) {
