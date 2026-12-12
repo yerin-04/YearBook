@@ -1172,7 +1172,7 @@
 
   function recPhoto(md, dx, scale) {
     if (!md || Math.abs(dx) >= W * 1.09) return;
-    const pad = W * (W < H ? 0.08 : 0.16), top = 60, bottom = 240; // 화면 재생과 같은 여백: 사진은 작게, 기린 위쪽에 둔다
+    const pad = W * (W < H ? 0.14 : 0.22), top = 60, bottom = 240; // 화면 재생과 같은 여백: 사진은 작게, 기린 위쪽에 둔다
     const bw = W - pad * 2, bh = H - top - bottom;
     const k = Math.min(bw / md.img.width, bh / md.img.height) * scale;
     const dw = md.img.width * k, dh = md.img.height * k;
