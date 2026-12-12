@@ -508,6 +508,7 @@
     canvas.width = W * dpr; canvas.height = H * dpr;
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     charX = Math.max(84, W * 0.28);
+    sceneK = W < 640 ? 1.3 : 1;
     bubble.style.left = charX + 14 + 'px';
     moveTickBar();
   }
@@ -683,11 +684,14 @@
   const line = (x1, y1, x2, y2) => { ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(x2, y2); ctx.stroke(); };
   const dot = (x, y, r) => { ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.fill(); };
 
+  let sceneK = 1; // 하단 장면(기린·표지판·나무) 배율. 휴대폰처럼 좁은 화면에서는 조금 키운다
+
   function draw(w, season, pdt, clear = true) {
     if (clear) ctx.clearRect(0, 0, W, H);
     clock += pdt;
-    const bandTop = H - 54;
-    const feetY = H - 32;
+    const s = sceneK;
+    const bandTop = H - 54 * s;
+    const feetY = H - 32 * s;
     const world = elapsed * SPEED;
     const ground = mix('ground', w);
     const crown = mix('crown', w);
@@ -696,20 +700,20 @@
     updateParticles(season, pdt);
 
     // 땅 위로 은은하게 번지는 계절빛
-    const g = ctx.createLinearGradient(0, bandTop - 130, 0, bandTop);
+    const g = ctx.createLinearGradient(0, bandTop - 130 * s, 0, bandTop);
     g.addColorStop(0, rgb(ground, 0));
     g.addColorStop(1, rgb(ground, 0.5));
     ctx.fillStyle = g;
-    ctx.fillRect(0, bandTop - 130, W, 130);
+    ctx.fillRect(0, bandTop - 130 * s, W, 130 * s);
 
     // 나무
     for (const t of trees) {
       const x = charX + t.x - world * 0.85 - 40; // 살짝 느리게 흘러 깊이감을 준다
       if (x < -40 || x > W + 40) continue;
       ctx.fillStyle = '#8a6a52';
-      ctx.fillRect(x - 2, bandTop - t.h, 4, t.h + 2);
+      ctx.fillRect(x - 2 * s, bandTop - t.h * s, 4 * s, t.h * s + 2);
       ctx.fillStyle = rgb(shade(crown, t.k));
-      dot(x, bandTop - t.h - t.r * 0.7, t.r);
+      dot(x, bandTop - (t.h + t.r * 0.7) * s, t.r * s);
     }
 
     // 땅
@@ -719,20 +723,20 @@
     ctx.fillRect(0, bandTop, W, 2);
 
     // 달 표지판
-    ctx.font = '700 11px "Pretendard Variable", "Malgun Gothic", sans-serif';
+    ctx.font = `700 ${11 * s}px "Pretendard Variable", "Malgun Gothic", sans-serif`;
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
     for (let m = 0; m < 12; m++) {
-      const x = charX + starts[m] * SPEED - world + 84;
+      const x = charX + starts[m] * SPEED - world + 84 * s;
       if (x < -40 || x > W + 40) continue;
       ctx.fillStyle = '#9b7a60';
-      ctx.fillRect(x - 1.5, bandTop - 26, 3, 28);
+      ctx.fillRect(x - 1.5 * s, bandTop - 26 * s, 3 * s, 28 * s);
       ctx.fillStyle = '#fff';
       ctx.beginPath();
-      ctx.roundRect(x - 18, bandTop - 42, 36, 19, 5);
+      ctx.roundRect(x - 18 * s, bandTop - 42 * s, 36 * s, 19 * s, 5 * s);
       ctx.fill();
       ctx.fillStyle = '#3a3a38';
-      ctx.fillText(`${m + 1}월`, x, bandTop - 32);
+      ctx.fillText(`${m + 1}월`, x, bandTop - 32 * s);
     }
 
     drawCharacter(charX, feetY, world / 9, season, playing);
@@ -752,8 +756,8 @@
 
     // 화면 전체로 번지는 따뜻한 빛
     const glow = ctx.createRadialGradient(cx, cy, 0, cx, cy, far * 0.8);
-    glow.addColorStop(0, 'rgba(255,238,160,.62)');
-    glow.addColorStop(0.22, 'rgba(255,232,150,.2)');
+    glow.addColorStop(0, 'rgba(255,238,160,.3)');
+    glow.addColorStop(0.22, 'rgba(255,232,150,.09)');
     glow.addColorStop(1, 'rgba(255,232,150,0)');
     ctx.fillStyle = glow;
     ctx.fillRect(0, 0, W, H);
@@ -764,7 +768,7 @@
       const ang = 0.16 + i * 0.3 + Math.sin(clock * 0.4 + i) * 0.03;
       const half = 0.05 + 0.02 * Math.sin(clock * 0.7 + i * 2);
       const beam = ctx.createLinearGradient(0, 0, Math.cos(ang) * far, Math.sin(ang) * far);
-      beam.addColorStop(0, 'rgba(255,246,196,.36)');
+      beam.addColorStop(0, 'rgba(255,246,196,.15)');
       beam.addColorStop(1, 'rgba(255,246,196,0)');
       ctx.fillStyle = beam;
       ctx.beginPath();
@@ -816,11 +820,12 @@
   }
 
   function drawCharacter(x, y, phase, season, moving) {
-    sizeGiraffe(dpr);
+    const k = GK * sceneK;
+    sizeGiraffe(dpr * sceneK);
     ctx.fillStyle = 'rgba(0,0,0,.13)';
-    ctx.beginPath(); ctx.ellipse(x + 1, y + 1, 22 * GK, 4.5 * GK, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.beginPath(); ctx.ellipse(x + 1, y + 1, 22 * k, 4.5 * k, 0, 0, Math.PI * 2); ctx.fill();
     paintGiraffe(phase, season, moving);
-    ctx.drawImage(gcv, x - GOX * GK, y - GOY * GK, GW * GK, GH * GK);
+    ctx.drawImage(gcv, x - GOX * k, y - GOY * k, GW * k, GH * k);
   }
 
   function paintGiraffe(phase, season, moving) {
@@ -1008,15 +1013,26 @@
     endEl.hidden = true;
     const mime = ['video/mp4;codecs=avc1.42E01E', 'video/mp4', 'video/webm;codecs=vp9', 'video/webm;codecs=vp8', 'video/webm']
       .find(t => window.MediaRecorder && MediaRecorder.isTypeSupported(t));
-    if (!mime || !recCv.captureStream) return toast('이 브라우저에서는 영상 저장을 지원하지 않아요');
+    const RW = innerWidth >= innerHeight ? 1280 : 720, RH = RW === 1280 ? 720 : 1280;
 
+    recState = { pending: true }; // 준비하는 동안 두 번 눌리지 않게
     cancelAnimationFrame(raf);
     setPlaying(false);
     $('#rec-pct').textContent = '준비 중';
     $('#rec-bar').style.width = '0%';
     recEl.hidden = false;
 
-    const RW = innerWidth >= innerHeight ? 1280 : 720, RH = RW === 1280 ? 720 : 1280;
+    // 되는 브라우저에서는 화면을 실시간으로 녹화하지 않고, 한 장씩 그려 곧바로 인코딩한다 (훨씬 빠르다)
+    const encCfg = { codec: 'avc1.42001f', width: RW, height: RH, bitrate: 6000000, framerate: REC_FPS };
+    const fast = await canEncodeFast(encCfg);
+    if (!fast && (!mime || !recCv.captureStream)) {
+      recState = null;
+      recEl.hidden = true;
+      toast('이 브라우저에서는 영상 저장을 지원하지 않아요');
+      return restartPlayer();
+    }
+    $('.rec-hint').textContent = fast ? '금방 끝나요. 잠시만 기다려 주세요.' : '실제 재생 시간만큼 걸려요. 끝날 때까지 이 화면을 열어 두세요.';
+
     const saved = { ctx, W, H, charX };
     try {
       // 사진과 흐린 배경용 축소본, 글씨체를 미리 준비
@@ -1037,18 +1053,24 @@
       recCv.width = RW; recCv.height = RH;
       ctx = recCv.getContext('2d');
       W = RW; H = RH; charX = Math.max(84, W * 0.28);
+      sceneK = RW < RH ? 2.4 : 1; // 세로 영상(720폭)은 휴대폰 화면(약 390폭)에서 보이는 크기에 맞춘다
       buildTimeline();
       elapsed = 0; clock = 0; spawnAcc = 0; particles = [];
       playing = true; // 기린이 걷도록 (버튼 표시는 건드리지 않는다)
 
-      const recorder = new MediaRecorder(recCv.captureStream(30), { mimeType: mime, videoBitsPerSecond: 8000000 });
-      const chunks = [];
-      recorder.ondataavailable = e => { if (e.data.size) chunks.push(e.data); };
-      recorder.onstop = () => finishRecording(chunks, mime);
-      recState = { media, recorder, saved, t: 0, cancelled: false, capM: -1, caps: [], slide: { cur: null, prev: null, key: null, order: -1, fwd: true, t0: -9 } };
-      recorder.start();
-      last = performance.now();
-      raf = requestAnimationFrame(recFrame);
+      recState = { media, recorder: null, saved, t: 0, cancelled: false, capM: -1, caps: [], slide: { cur: null, prev: null, key: null, order: -1, fwd: true, t0: -9 } };
+      if (fast) {
+        await encodeFast(encCfg);
+      } else {
+        const recorder = new MediaRecorder(recCv.captureStream(REC_FPS), { mimeType: mime, videoBitsPerSecond: 8000000 });
+        const chunks = [];
+        recorder.ondataavailable = e => { if (e.data.size) chunks.push(e.data); };
+        recorder.onstop = () => finishRecording(chunks, mime);
+        recState.recorder = recorder;
+        recorder.start();
+        last = performance.now();
+        raf = requestAnimationFrame(recFrame);
+      }
     } catch (e) {
       console.warn(e);
       ({ ctx, W, H, charX } = saved);
@@ -1061,11 +1083,68 @@
 
   const END_HOLD = 3; // 마지막 인사 화면이 떠 있는 시간(초)
 
+  const REC_FPS = 30;
+  const MUXER_URL = 'https://cdn.jsdelivr.net/npm/mp4-muxer@5.2.1/build/mp4-muxer.min.js';
+
+  // 빠른 인코딩(WebCodecs + MP4 묶음 도구)을 쓸 수 있는지. 안 되면 실시간 녹화로 돌아간다
+  async function canEncodeFast(cfg) {
+    try {
+      if (!window.VideoEncoder || !window.VideoFrame) return false;
+      // 그래픽 칩 인코더를 쓸 수 있으면 그쪽이 훨씬 빠르다
+      if ((await VideoEncoder.isConfigSupported({ ...cfg, hardwareAcceleration: 'prefer-hardware' })).supported) cfg.hardwareAcceleration = 'prefer-hardware';
+      else if (!(await VideoEncoder.isConfigSupported(cfg)).supported) return false;
+      if (!window.Mp4Muxer) {
+        await new Promise((res, rej) => {
+          const el = document.createElement('script');
+          el.src = MUXER_URL; el.onload = res; el.onerror = rej;
+          document.head.appendChild(el);
+        });
+      }
+      return !!window.Mp4Muxer;
+    } catch (e) { return false; }
+  }
+
+  // 정해진 간격(1/30초)으로 한 장씩 그려 바로 인코딩한다. 실시간을 기다리지 않아 재생 시간보다 훨씬 빨리 끝난다
+  async function encodeFast(cfg) {
+    const st = recState;
+    const target = new Mp4Muxer.ArrayBufferTarget();
+    const muxer = new Mp4Muxer.Muxer({ target, video: { codec: 'avc', width: cfg.width, height: cfg.height }, fastStart: 'in-memory' });
+    let err = null;
+    const enc = new VideoEncoder({ output: (chunk, meta) => muxer.addVideoChunk(chunk, meta), error: e => { err = e; } });
+    enc.configure(cfg);
+    const pause = ms => new Promise(r => setTimeout(r, ms));
+    let i = 0, done = false, lastYield = performance.now();
+    while (!done && !st.cancelled && !err) {
+      done = recStep(1 / REC_FPS);
+      const frame = new VideoFrame(recCv, { timestamp: Math.round(i * 1e6 / REC_FPS), duration: Math.round(1e6 / REC_FPS) });
+      enc.encode(frame, { keyFrame: i % 60 === 0 });
+      frame.close();
+      i++;
+      // 인코더가 밀리면 한 장 처리될 때까지만 기다린다 (타이머로 기다리면 훨씬 느리다)
+      while (enc.encodeQueueSize > 10 && !err) { await Promise.race([new Promise(r => enc.addEventListener('dequeue', r, { once: true })), pause(50)]); }           // 인코더가 밀리면 잠깐 기다린다
+      if (performance.now() - lastYield > 50) { await pause(0); lastYield = performance.now(); } // 진행률 표시·취소 버튼이 살아 있도록
+    }
+    if (err) { try { enc.close(); } catch (e) {} throw err; }
+    if (st.cancelled) { try { enc.close(); } catch (e) {} return finishRecording([], 'video/mp4'); }
+    await enc.flush();
+    enc.close();
+    muxer.finalize();
+    finishRecording([target.buffer], 'video/mp4');
+  }
+
+  // 실시간 녹화(빠른 인코딩이 안 되는 브라우저)용: 화면 주사율에 맞춰 한 장씩 그린다
   function recFrame(now) {
     const st = recState;
     if (!st) return;
     const dt = Math.max(0, Math.min(0.1, (now - last) / 1000));
     last = now;
+    if (recStep(dt)) { st.recorder.stop(); return; }
+    raf = requestAnimationFrame(recFrame);
+  }
+
+  // 영상 한 장을 그린다. 끝까지 갔으면 true
+  function recStep(dt) {
+    const st = recState;
     st.t += dt;
     elapsed = Math.min(total, st.t);
     const over = st.t - total;
@@ -1156,8 +1235,7 @@
     $('#rec-pct').textContent = pct + '%';
     $('#rec-bar').style.width = pct + '%';
 
-    if (st.t >= total + END_HOLD) { st.recorder.stop(); return; }
-    raf = requestAnimationFrame(recFrame);
+    return st.t >= total + END_HOLD;
   }
 
   function recBlur(md, alpha) {
@@ -1172,7 +1250,7 @@
 
   function recPhoto(md, dx, scale) {
     if (!md || Math.abs(dx) >= W * 1.09) return;
-    const pad = W * (W < H ? 0.14 : 0.22), top = 60, bottom = 240; // 화면 재생과 같은 여백: 사진은 작게, 기린 위쪽에 둔다
+    const pad = W * (W < H ? 0.14 : 0.22), top = 60, bottom = 110 + 130 * sceneK; // 화면 재생과 같은 여백: 사진은 작게, 기린 위쪽에 둔다
     const bw = W - pad * 2, bh = H - top - bottom;
     const k = Math.min(bw / md.img.width, bh / md.img.height) * scale;
     const dw = md.img.width * k, dh = md.img.height * k;
@@ -1185,7 +1263,7 @@
 
   // 글을 줄 단위로 나눠 랜덤한 자리에 배치 (화면 재생과 같은 규칙)
   function layoutRecCaps(note) {
-    const placed = [], top = 40, bottom = 200, maxW = Math.min(520, W - 40);
+    const placed = [], top = 40, bottom = 70 + 130 * sceneK, maxW = Math.min(520, W - 40);
     return note.split('\n').map(t => t.trim()).filter(Boolean).slice(0, MAX_NOTES).map((text, i) => {
       const size = Math.round((W < 900 ? 24 : 29) * (0.9 + Math.random() * 0.4));
       ctx.font = `${size}px "Bagel Fat One", ${TEXT_FONT}`;
@@ -1240,14 +1318,13 @@
 
   $('#save-video').addEventListener('click', startRecording);
   $('#rec-cancel').addEventListener('click', () => {
-    if (!recState) return;
-    recState.cancelled = true;
-    cancelAnimationFrame(raf);
-    recState.recorder.stop();
+    if (!recState || recState.pending) return;
+    recState.cancelled = true; // 빠른 인코딩은 다음 장에서 스스로 멈춘다
+    if (recState.recorder) { cancelAnimationFrame(raf); recState.recorder.stop(); }
   });
   // 탭을 가리면 화면 그리기가 멈춰 영상이 끊기므로 알려 준다
   document.addEventListener('visibilitychange', () => {
-    if (recState && document.hidden) toast('이 화면을 열어 두어야 영상이 끊기지 않아요');
+    if (recState && recState.recorder && document.hidden) toast('이 화면을 열어 두어야 영상이 끊기지 않아요');
   });
 
   /* ───────── 첫 화면: 워드마크 맞춤 · 걷는 기린 ───────── */
